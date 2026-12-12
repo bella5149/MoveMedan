@@ -35,7 +35,7 @@ const viewTitles: Record<string, [string, string, string]> = {
   panduan: ['PERJALANAN PERTAMAMU', 'Tenang, semudah lima langkah.', 'Dari mencari halte hingga sampai tujuan, kami bantu kamu lebih percaya diri.'],
   edukasi: ['EDUKASI LINGKUNGAN', 'Pahami kotanya. Ubah kebiasaannya.', 'Pelajari kemacetan, kualitas udara, dan mobilitas berkelanjutan bersama MoveMedan.'],
 }
-const relationId = (v: unknown): string => typeof v === 'string' ? v : v && typeof v === 'object' && 'id' in v ? String(v.id) : ''
+const relationId = (v: unknown): string => typeof v === 'string' || typeof v === 'number' ? String(v) : v && typeof v === 'object' && 'id' in v ? String(v.id) : ''
 const todayJakarta = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
 function Progress({ value, label }: { value: number; label: string }) {
   return <div role="progressbar" aria-valuenow={Math.min(100, Math.round(value))} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-2 overflow-hidden rounded-full bg-[#e9eee2]"><div className="h-full rounded-full bg-[#35a879] transition-all" style={{ width: `${Math.min(100, value)}%` }} /></div>
@@ -74,7 +74,7 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
   const [toast, setToast] = useState('')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('Referensi sekunder')
-  const [routeId, setRouteId] = useState(catalog.routes.find(r => r.status === 'Referensi sekunder')?.id ?? '')
+  const [routeId, setRouteId] = useState<string | number>(catalog.routes.find(r => r.status === 'Referensi sekunder')?.id ?? '')
   const [routeTab, setRouteTab] = useState('Koridor')
   const [period, setPeriod] = useState('Semua')
   const [faq, setFaq] = useState<number | null>(0)
@@ -107,29 +107,29 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
     return false
   }
   const lessonEvents = session.events.filter(e => e.type === 'lesson')
-const challengeState = (id: string | number) => {
-  const normalizedId = String(id)
+  const challengeState = (id: string | number) => {
+    const normalizedId = String(id)
 
-  const enroll = session.events.find(
-    e => e.type === 'enroll' && relationId(e.challenge) === normalizedId
-  )
+    const enroll = session.events.find(
+      e => e.type === 'enroll' && relationId(e.challenge) === normalizedId
+    )
 
-  const journeys = session.events.filter(
-    e => e.type === 'journey' && relationId(e.challenge) === normalizedId
-  )
+    const journeys = session.events.filter(
+      e => e.type === 'journey' && relationId(e.challenge) === normalizedId
+    )
 
-  const target = Number(
-    enroll?.target ??
-    challenges.find(c => String(c.id) === normalizedId)?.target ??
-    1
-  )
-  return {
-    enroll,
-    journeys,
-    target,
-    completed: journeys.length >= target,
+    const target = Number(
+      enroll?.target ??
+      challenges.find(c => String(c.id) === normalizedId)?.target ??
+      1
+    )
+    return {
+      enroll,
+      journeys,
+      target,
+      completed: journeys.length >= target,
+    }
   }
-}
   const completedChallenges = session.events.filter(e => e.type === 'enroll' && challengeState(relationId(e.challenge)).completed)
   const earned = [...lessonEvents, ...completedChallenges]
   const points = earned.reduce((sum, e) => sum + (e.points ?? 0), 0)
@@ -138,7 +138,8 @@ const challengeState = (id: string | number) => {
   const level = points >= 500 ? 'Pahlawan Hijau' : points >= 150 ? 'Penjelajah Hijau' : 'Pemula Hijau'
   const nextLevel = points < 150 ? 150 : 500
   const filteredRoutes = routes.filter(r => (status === 'Semua' || r.status === status) && `${r.title} ${r.code} ${r.service} ${(r.stops ?? []).map(s => typeof s === 'object' ? s.title : '').join(' ')}`.toLowerCase().includes(query.toLowerCase()))
-  const selectedRoute = filteredRoutes.find(r => r.id === routeId) ?? filteredRoutes[0]
+  const selectedRoute = filteredRoutes.find(r => String(r.id) === String(routeId)) ?? filteredRoutes[0]
+  const routeStops = stops.filter(s => selectedRoute && (selectedRoute.stops ?? []).some(rs => relationId(rs) === String(s.id)))
   const filteredStops = stops.filter(s => (status === 'Semua' || s.status === status) && `${s.title} ${s.code ?? ''}`.toLowerCase().includes(query.toLowerCase()))
   const openLesson = (m: LearningModule) => { setLesson(m); setStep(0); setAnswer(null); setModal('lesson') }
   const showInfo = (text: string) => { setInfo(text); setModal('info') }
@@ -187,7 +188,7 @@ const challengeState = (id: string | number) => {
           <div className="mb-6 rounded-xl border border-[#e9d7a2] bg-[#fff8e3] p-4 text-sm leading-6 text-[#735b20]"><strong>Transparansi data:</strong> Belum mencakup seluruh angkutan umum Sumatera Utara. Sumber sekunder mencatat peralihan Trans Metro Deli ke Bus Listrik Medan pada 2024. Situs operator belum dapat diverifikasi saat pengumpulan. Rencana BRT dan arsip bukan jaminan layanan aktif. Peta di bawah bukan navigasi.</div>
           <div className="mb-6 flex flex-wrap gap-3"><input aria-label="Cari lokasi, halte, atau koridor" value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari lokasi, halte, atau koridor..." className={`${field} mt-0 flex-1 basis-64`} /><select aria-label="Status data transportasi" value={status} onChange={e => setStatus(e.target.value)} className={`${field} mt-0 w-auto`}>{['Referensi sekunder', 'Rencana BRT', 'Arsip layanan', 'Semua'].map(s => <option key={s}>{s}</option>)}</select></div>
           <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Jenis data rute">{['Koridor', 'Direktori Halte'].map(t => <button role="tab" aria-selected={routeTab === t} onClick={() => setRouteTab(t)} className={routeTab === t ? primary : secondary} key={t}>{t} · {t === 'Koridor' ? filteredRoutes.length : filteredStops.length}</button>)}</div>
-          {routeTab === 'Koridor' ? <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]"><div className="max-h-[700px] space-y-3 overflow-y-auto pr-1">{filteredRoutes.map(r => <button key={r.id} onClick={() => setRouteId(r.id)} aria-pressed={routeId === r.id} className={`${card} w-full text-left focus-visible:ring-2 focus-visible:ring-emerald-600 ${routeId === r.id ? 'border-[#176b4d] ring-1 ring-[#176b4d]' : ''}`}><span className="flex items-center justify-between gap-3 text-xs font-semibold text-[#176b4d]"><span className="flex items-center gap-2"><Icon name="bus" />{r.code}</span><span>{r.status}</span></span><h2 className="mt-3 text-lg font-semibold">{r.title}</h2><p className="mt-2 text-sm text-slate-600">{r.service}</p><p className="mt-2 text-xs text-slate-600">{r.minutes ? `${r.minutes} menit / putaran (referensi)` : 'Durasi belum diverifikasi'}</p></button>)}{!filteredRoutes.length && <p className={card}>Tidak ada rute yang cocok. Coba kata kunci atau status lain.</p>}</div>
+          {routeTab === 'Koridor' ? <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]"><div className="max-h-[700px] space-y-3 overflow-y-auto pr-1">{filteredRoutes.map(r => <button key={r.id} onClick={() => setRouteId(r.id)} aria-pressed={String(routeId) === String(r.id)} className={`${card} w-full text-left focus-visible:ring-2 focus-visible:ring-emerald-600 ${String(routeId) === String(r.id) ? 'border-[#176b4d] ring-1 ring-[#176b4d]' : ''}`}><span className="flex items-center justify-between gap-3 text-xs font-semibold text-[#176b4d]"><span className="flex items-center gap-2"><Icon name="bus" />{r.code}</span><span>{r.status}</span></span><h2 className="mt-3 text-lg font-semibold">{r.title}</h2><p className="mt-2 text-sm text-slate-600">{r.service}</p><p className="mt-2 text-xs text-slate-600">{r.minutes ? `${r.minutes} menit / putaran (referensi)` : 'Durasi belum diverifikasi'}</p></button>)}{!filteredRoutes.length && <p className={card}>Tidak ada rute yang cocok. Coba kata kunci atau status lain.</p>}</div>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-[#dbe4d4] bg-white">{selectedRoute ? <><div className="relative h-[340px] bg-[#e5ecdc]"><svg viewBox="0 0 700 340" className="h-full w-full" role="img" aria-label={`Skema ilustratif ${selectedRoute.title}, bukan koordinat geografis`}><defs><pattern id="blocks" width="110" height="85" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)"><rect x="8" y="8" width="92" height="67" rx="9" fill="#d5dfcd" /><path d="M0 0h110v85" fill="none" stroke="#fffdf3" strokeWidth="14" /></pattern></defs><rect width="700" height="340" fill="url(#blocks)" /><path d="M460-10q-100 110-30 180t-15 230" fill="none" stroke="#b5d9d0" strokeWidth="24" /><path d="M-10 300 710 50M80-10l250 400" stroke="#fffdf6" strokeWidth="21" /><path d={['M80 260 200 220 330 195 475 145 580 106', 'M470 300 410 250 330 195 475 145 580 106', 'M210 40 250 105 330 195 475 145 580 106'][Math.max(0, routes.indexOf(selectedRoute)) % 3]} fill="none" stroke={selectedRoute.status === 'Rencana BRT' ? '#a47b20' : '#176b4d'} strokeWidth="7" strokeDasharray={selectedRoute.status === 'Rencana BRT' ? '12 9' : undefined} strokeLinejoin="round" />{[[330, 195], [475, 145], [580, 106]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="9" fill="white" stroke="#176b4d" strokeWidth="4" />)}<text x="275" y="155" fill="#315c42" fontSize="18" fontWeight="700">MEDAN</text></svg><span className="absolute bottom-4 left-4 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">Skema ilustratif · Posisi halte tidak geografis</span></div><div className="p-6"><span className="rounded-full bg-[#edf2e5] px-3 py-1 text-xs font-semibold">{selectedRoute.code} · {selectedRoute.status}</span><h2 className="mt-4 text-2xl font-semibold">{selectedRoute.title}</h2><p className="mt-3 text-sm leading-6 text-slate-600">{selectedRoute.start} → {selectedRoute.end}</p><p className="mt-3 text-sm leading-6 text-slate-600">{selectedRoute.note}</p><button className={`${primary} mt-5`} onClick={() => setModal('route')}>Lihat Detail Rute<Icon name="arrow" /></button></div></> : <p className="p-6 text-sm">Belum ada rute. Data yang telah diverifikasi dapat ditambahkan melalui CMS.</p>}</div>
           </div> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{filteredStops.map(s => <article key={s.id} className={card}><div className="flex items-start gap-3"><span className="rounded-xl bg-[#edf3e5] p-3 text-[#176b4d]"><Icon name="pin" /></span><div><p className="text-xs font-semibold text-[#176b4d]">{s.code || 'TITIK REFERENSI'}</p><h2 className="mt-1 font-semibold">{s.title}</h2></div></div><p className="mt-4 text-xs font-semibold text-[#795f1e]">{s.status}</p><p className="mt-2 text-sm leading-6 text-slate-600">{s.note}</p><a className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#176b4d] underline" href={s.sourceURL} target="_blank" rel="noreferrer">Lihat sumber<Icon name="arrow" /></a></article>)}{!filteredStops.length && <p className={card}>Belum ada halte yang cocok dengan pencarianmu.</p>}</div>}
           <p className="mt-6 text-sm leading-6 text-slate-600">Tersimpan: {routes.length} entri koridor dan {stops.length} entri titik (termasuk rencana, bukan jumlah halte aktif). Perbedaan status dapat menghasilkan nama lokasi yang sama. Sumber dan waktu akses tersedia pada detail.</p>
@@ -196,7 +197,7 @@ const challengeState = (id: string | number) => {
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><div role="tablist" aria-label="Periode tantangan" className="flex flex-wrap gap-2">{['Semua', 'Harian', 'Mingguan', 'Bulanan'].map(p => <button role="tab" aria-selected={period === p} key={p} className={period === p ? primary : secondary} onClick={() => setPeriod(p)}>{p}</button>)}</div><Link href="/pencapaian" className={`${button} text-[#176b4d]`}><Icon name="award" />{points} Poin Hijau<Icon name="arrow" /></Link></div>
           <p className="mb-6 rounded-xl bg-[#eaf0e2] p-4 text-sm leading-6 text-slate-600">Pencatatan mandiri, bukan pelacakan GPS. Maksimal satu hari per tantangan per tanggal WIB. Kategori menunjukkan sasaran kebiasaan; tantangan tidak direset otomatis dan hadiah hanya sekali per akun.</p>
           <div className="grid gap-5 md:grid-cols-2">{challenges.filter(c => period === 'Semua' || c.period === period).map((c, i) => {
-            const state = challengeState(c.id), today = state.journeys.some(e => e.day === todayJakarta())
+            const state = challengeState(String(c.id)), today = state.journeys.some(e => e.day === todayJakarta())
             return <article className={card} key={c.id}><div className="mb-5 flex items-center justify-between"><span className="rounded-xl bg-[#eaf2df] p-4 text-[#176b4d]"><Icon name={i % 2 ? 'bus' : 'leaf'} large /></span><span className="rounded-full bg-[#fbf0cb] px-3 py-2 text-xs font-semibold text-[#725719]">+{state.enroll?.points ?? c.points} poin</span></div><p className="text-xs font-semibold tracking-widest text-[#176b4d]">{c.period}</p><h2 className="mt-3 text-2xl font-semibold">{c.title}</h2><p className="mt-3 text-sm leading-7 text-slate-600">{c.summary}</p><p className="mb-3 mt-5 flex justify-between text-sm"><span>Target hari perjalanan</span><strong>{state.journeys.length}/{state.target}</strong></p><Progress value={state.journeys.length / state.target * 100} label={`Progres ${c.title}`} /><p className="mt-4 text-xs text-slate-600">Lencana: {state.enroll?.badge ?? c.badge}</p><button disabled={busy || state.completed || today} className={`${state.completed ? secondary : primary} mt-5 w-full`} onClick={async () => { if (requireLogin()) return; if (await mutate({ action: state.enroll ? 'journey' : 'enroll', id: c.id })) setToast(state.enroll ? state.journeys.length + 1 >= state.target ? `Tantangan selesai! +${state.enroll.points} poin dan lencana ${state.enroll.badge}.` : 'Hari perjalanan berhasil dicatat. Sampai jumpa besok!' : 'Tantangan diikuti. Catat setelah kamu melakukan perjalanan.') }}>{state.completed ? 'Selesai · Hadiah Diperoleh' : today ? 'Hari Ini Sudah Dicatat' : state.enroll ? 'Catat Perjalanan Hari Ini' : 'Ikuti Tantangan'}<Icon name={state.completed ? 'check' : 'arrow'} /></button></article>
           })}</div>{!challenges.length && <p className={card}>Tantangan sedang disiapkan.</p>}
         </>}
@@ -212,7 +213,6 @@ const challengeState = (id: string | number) => {
     </main>
     <footer className="border-t border-[#dfe7d8] bg-[#eef3e8]"><div className="mx-auto grid max-w-[1320px] gap-8 px-6 py-11 md:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:px-10"><div><Link href="/" className="flex min-h-11 items-center gap-2 text-xl font-extrabold"><Icon name="bus" />MoveMedan.</Link><p className="mt-3 text-sm leading-7 text-slate-600">Move Smarter, Make Medan Greener.<br />Bergerak bersama, untuk kota kita.</p></div><div><h2 className="mb-3 text-sm font-semibold">Jelajahi</h2>{[['/belajar', 'Pusat Belajar'], ['/rute', 'Rute & Halte'], ['/panduan', 'Panduan Perjalanan'], ['/edukasi', 'Edukasi Lingkungan']].map(([url, label]) => <Link className="flex min-h-11 items-center text-sm text-slate-600" href={url} key={url}>{label}</Link>)}</div><div><h2 className="mb-3 text-sm font-semibold">Langkah Hijau</h2>{[['/tantangan', 'Tantangan Mobilitas'], ['/pencapaian', 'Pencapaian Saya'], ['/kalkulator', 'Kalkulator Karbon']].map(([url, label]) => <Link className="flex min-h-11 items-center text-sm text-slate-600" href={url} key={url}>{label}</Link>)}</div><div><h2 className="mb-3 text-sm font-semibold">Tentang MoveMedan</h2><p className="text-sm leading-7 text-slate-600">Platform edukasi untuk masyarakat Kota Medan, Sumatera Utara.</p><button onClick={() => showInfo('MoveMedan adalah proyek edukasi independen. Kontak contoh: halo@movemedan.example. Belum ada akun media sosial resmi yang terhubung.')} className={`${button} mt-2 px-0 text-[#176b4d]`}>Kontak & informasi<Icon name="arrow" /></button></div></div><p className="border-t border-[#dfe7d8] px-6 py-5 text-center text-xs leading-6 text-slate-600">MoveMedan · Proyek edukasi independen. Tidak berafiliasi dengan operator. Data transportasi belum lengkap dan bukan informasi operasional langsung.</p></footer>
     {toast && <div role="status" className="fixed bottom-6 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center gap-3 rounded-xl bg-[#173f30] p-5 text-sm leading-6 text-white shadow-xl"><Icon name="check" /><span className="flex-1">{toast}</span><button onClick={() => setToast('')} aria-label="Tutup notifikasi" className="flex min-h-11 min-w-11 items-center justify-center"><Icon name="close" /></button></div>}
-
     {(modal === 'login' || modal === 'signup') && (
       <Modal
         title={modal === 'login' ? 'Selamat datang kembali.' : 'Mulai langkah hijaumu.'}
@@ -325,6 +325,9 @@ const challengeState = (id: string | number) => {
         </form>
       </Modal>
     )}
+    {modal === 'lesson' && lesson && <Modal title={lesson.title} close={() => { setModal(null); setLesson(null) }}><p className="mb-4 text-xs font-semibold tracking-widest text-[#176b4d]">{lesson.category} · +{lesson.points} POIN</p><Progress value={(step + 1) / ((lesson.steps?.length ?? 0) + 1) * 100} label="Kemajuan membaca materi" />{step < (lesson.steps?.length ?? 0) ? <div className="mt-6"><span className="inline-flex rounded-xl bg-[#e8f0df] p-4 text-[#176b4d]"><Icon name="book" large /></span><p className="mt-5 text-xs font-semibold text-slate-600">LANGKAH {step + 1} DARI {lesson.steps?.length}</p><h3 className="mt-3 text-xl font-semibold">{lesson.steps?.[step]?.title}</h3><p className="mt-4 text-base leading-8 text-slate-600">{lesson.steps?.[step]?.body}</p><div className="mt-7 flex justify-between gap-3"><button className={secondary} disabled={step === 0} onClick={() => setStep(step - 1)}>Sebelumnya</button><button className={primary} onClick={() => setStep(step + 1)}>{step + 1 === lesson.steps?.length ? 'Mulai Kuis' : 'Selanjutnya'}<Icon name="arrow" /></button></div></div> : <div className="mt-6"><h3 className="text-xl font-semibold">Cek pemahamanmu</h3><p className="mt-4 text-base leading-7">{lesson.question}</p><fieldset className="mt-5 space-y-3"><legend className="sr-only">Pilih satu jawaban</legend>{(lesson.options ?? []).map((o, i) => <label key={o.id ?? i} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm ${answer === i ? 'border-[#176b4d] bg-[#edf4e5]' : 'border-[#dae3d3] bg-white'}`}><input type="radio" name="quiz" value={i} checked={answer === i} onChange={() => setAnswer(i)} className="h-4 w-4 accent-[#176b4d]" />{o.label}</label>)}</fieldset>{error && <p role="alert" className="mt-4 text-sm text-red-800">{error}</p>}<div className="mt-6 flex flex-wrap justify-between gap-3"><button className={secondary} onClick={() => setStep(0)}>Baca Kembali</button><button disabled={busy || answer === null || lessonEvents.some(e => relationId(e.module) === String(lesson.id))} className={primary} onClick={async () => { if (requireLogin()) return; if (await mutate({ action: 'lesson', id: lesson.id, answer })) { setModal(null); setLesson(null); setToast(`Materi selesai! +${lesson.points} poin. Lencana ${lesson.badge} diperoleh.`) } }}>{lessonEvents.some(e => relationId(e.module) === String(lesson.id)) ? 'Poin Sudah Diterima' : busy ? 'Menyimpan…' : 'Kirim Jawaban & Raih Poin'}<Icon name="award" /></button></div></div>}</Modal>}
+    {modal === 'route' && selectedRoute && <Modal title={selectedRoute.title} close={() => setModal(null)}><p className="text-sm font-semibold text-[#176b4d]">{selectedRoute.code} · {selectedRoute.status}</p><p className="mt-4 text-sm leading-7 text-slate-600">{selectedRoute.note}</p><h3 className="mt-6 font-semibold">Titik yang tercatat pada database</h3><ol className="my-5 space-y-3 border-l-2 border-[#c5d8b4] pl-5">{routeStops.map(s => <li key={s.id} className="text-sm leading-6">{s.code && `${s.code} · `}{s.title}<span className="block text-xs text-slate-600">{s.status}</span></li>)}</ol>{!routeStops.length && <p className="my-4 text-sm text-slate-600">Daftar halte belum terverifikasi. Titik awal: {selectedRoute.start}; tujuan: {selectedRoute.end}.</p>}<p className="text-xs leading-6 text-slate-600">Sumber: {selectedRoute.source}<br />Diakses: {new Date(selectedRoute.checkedAt).toLocaleDateString('id-ID')}<br />Tidak ada pelacakan kedatangan bus langsung.</p><a href={selectedRoute.sourceURL} target="_blank" rel="noreferrer" className={`${primary} mt-5`}>Periksa Sumber<Icon name="arrow" /></a></Modal>}
+    {modal === 'info' && <Modal title="Tentang MoveMedan" close={() => setModal(null)}><p className="text-base leading-8 text-slate-600">{info}</p></Modal>}
   </div>
 }
 
