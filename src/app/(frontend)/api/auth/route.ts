@@ -4,6 +4,33 @@ import { getPayloadClient } from '@/lib/payload'
 
 export const dynamic = 'force-dynamic'
 
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000
+const RATE_LIMIT_MAX = 10
+const rateLimitStore = new Map<string, number[]>()
+
+function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for')
+  if (forwardedFor) {
+    const firstIp = forwardedFor.split(',')[0]?.trim()
+    if (firstIp) return firstIp
+  }
+  return 'unknown'
+}
+
+function isRateLimited(ip: string, now = Date.now()): boolean {
+  const windowStart = now - RATE_LIMIT_WINDOW_MS
+  const timestamps = (rateLimitStore.get(ip) ?? []).filter((ts) => ts > windowStart)
+
+  if (timestamps.length >= RATE_LIMIT_MAX) {
+    rateLimitStore.set(ip, timestamps)
+    return true
+  }
+
+  timestamps.push(now)
+  rateLimitStore.set(ip, timestamps)
+  return false
+}
+
 export async function GET() {
   const user = await appAuth.currentUser()
   if (!user) return json({ user: null })
@@ -25,6 +52,14 @@ export async function POST(request: Request) {
     }
 
     if (body.action === 'login' || body.action === 'signup') {
+      const clientIp = getClientIp(request)
+      if (isRateLimited(clientIp)) {
+        return json(
+          { error: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' },
+          429,
+        )
+      }
+
       const creds = validateCredentials(body.email, body.password)
       if (!creds.ok) {
         return json({ error: creds.error }, 400)
