@@ -38,7 +38,7 @@ export const Users: CollectionConfig = {
   access: {
     admin: deny, create: () => true,
     read: ({ req }) => req.user?.collection === 'admins' ? true : req.user?.collection === 'users' ? { id: { equals: req.user.id } } : false,
-    update: admin, delete: admin,
+    update: ({ req }) => req.user?.collection === 'admins' ? true : req.user?.collection === 'users' ? { id: { equals: req.user.id } } : false, delete: admin,
   },
   fields: [{ name: 'name', type: 'text', required: true, maxLength: 80 }],
 }
