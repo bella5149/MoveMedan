@@ -107,29 +107,45 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
     return false
   }
   const lessonEvents = session.events.filter(e => e.type === 'lesson')
-  const challengeState = (id: string) => {
-    const enroll = session.events.find(e => e.type === 'enroll' && relationId(e.challenge) === id)
-    const journeys = session.events.filter(e => e.type === 'journey' && relationId(e.challenge) === id)
-    const target = enroll?.target ?? challenges.find(c => c.id === id)?.target ?? 1
-    return { enroll, journeys, target, completed: journeys.length >= target }
+const challengeState = (id: string | number) => {
+  const normalizedId = String(id)
+
+  const enroll = session.events.find(
+    e => e.type === 'enroll' && relationId(e.challenge) === normalizedId
+  )
+
+  const journeys = session.events.filter(
+    e => e.type === 'journey' && relationId(e.challenge) === normalizedId
+  )
+
+  const target = Number(
+    enroll?.target ??
+    challenges.find(c => String(c.id) === normalizedId)?.target ??
+    1
+  )
+  return {
+    enroll,
+    journeys,
+    target,
+    completed: journeys.length >= target,
   }
+}
   const completedChallenges = session.events.filter(e => e.type === 'enroll' && challengeState(relationId(e.challenge)).completed)
   const earned = [...lessonEvents, ...completedChallenges]
   const points = earned.reduce((sum, e) => sum + (e.points ?? 0), 0)
   const badges = [...new Set(earned.map(e => e.badge).filter(Boolean))]
-  const learningPercent = modules.length ? Math.round(modules.filter(m => lessonEvents.some(e => relationId(e.module) === m.id)).length / modules.length * 100) : 0
+  const learningPercent = modules.length ? Math.round(modules.filter(m => lessonEvents.some(e => relationId(e.module) === String(m.id))).length / modules.length * 100) : 0
   const level = points >= 500 ? 'Pahlawan Hijau' : points >= 150 ? 'Penjelajah Hijau' : 'Pemula Hijau'
   const nextLevel = points < 150 ? 150 : 500
   const filteredRoutes = routes.filter(r => (status === 'Semua' || r.status === status) && `${r.title} ${r.code} ${r.service} ${(r.stops ?? []).map(s => typeof s === 'object' ? s.title : '').join(' ')}`.toLowerCase().includes(query.toLowerCase()))
   const selectedRoute = filteredRoutes.find(r => r.id === routeId) ?? filteredRoutes[0]
-  const routeStops = (selectedRoute?.stops ?? []).filter((s): s is MoveCatalog['stops'][number] => typeof s === 'object' && s !== null)
   const filteredStops = stops.filter(s => (status === 'Semua' || s.status === status) && `${s.title} ${s.code ?? ''}`.toLowerCase().includes(query.toLowerCase()))
   const openLesson = (m: LearningModule) => { setLesson(m); setStep(0); setAnswer(null); setModal('lesson') }
   const showInfo = (text: string) => { setInfo(text); setModal('info') }
   const title = viewTitles[view]
   const header = title && <div className="mb-9 max-w-3xl"><p className="text-xs font-bold tracking-[.16em] text-[#176b4d]">{title[0]}</p><h1 className="mt-4 text-4xl font-semibold leading-tight tracking-[-1.3px] lg:text-5xl">{title[1]}</h1><p className="mt-4 text-base leading-7 text-slate-600">{title[2]}</p></div>
   const learningCards = (list = modules) => <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{list.map((m, i) => {
-    const done = lessonEvents.some(e => relationId(e.module) === m.id)
+    const done = lessonEvents.some(e => relationId(e.module) === String(m.id))
     return <article key={m.id} className={`${card} flex flex-col`}>
       <div className={`mb-5 flex h-27 items-center justify-center rounded-xl ${i % 3 === 0 ? 'bg-[#e7efdc]' : i % 3 === 1 ? 'bg-[#e1eee6]' : 'bg-[#f6efd8]'}`}><Icon name={(['book', 'bus', 'pin', 'bus', 'user', 'award', 'leaf'] as IconName[])[i % 7]} large /></div>
       <div className="mb-3 flex justify-between gap-2 text-xs font-semibold text-[#176b4d]"><span>{m.category}</span><span>+{m.points} poin</span></div>
@@ -196,16 +212,310 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
     </main>
     <footer className="border-t border-[#dfe7d8] bg-[#eef3e8]"><div className="mx-auto grid max-w-[1320px] gap-8 px-6 py-11 md:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:px-10"><div><Link href="/" className="flex min-h-11 items-center gap-2 text-xl font-extrabold"><Icon name="bus" />MoveMedan.</Link><p className="mt-3 text-sm leading-7 text-slate-600">Move Smarter, Make Medan Greener.<br />Bergerak bersama, untuk kota kita.</p></div><div><h2 className="mb-3 text-sm font-semibold">Jelajahi</h2>{[['/belajar', 'Pusat Belajar'], ['/rute', 'Rute & Halte'], ['/panduan', 'Panduan Perjalanan'], ['/edukasi', 'Edukasi Lingkungan']].map(([url, label]) => <Link className="flex min-h-11 items-center text-sm text-slate-600" href={url} key={url}>{label}</Link>)}</div><div><h2 className="mb-3 text-sm font-semibold">Langkah Hijau</h2>{[['/tantangan', 'Tantangan Mobilitas'], ['/pencapaian', 'Pencapaian Saya'], ['/kalkulator', 'Kalkulator Karbon']].map(([url, label]) => <Link className="flex min-h-11 items-center text-sm text-slate-600" href={url} key={url}>{label}</Link>)}</div><div><h2 className="mb-3 text-sm font-semibold">Tentang MoveMedan</h2><p className="text-sm leading-7 text-slate-600">Platform edukasi untuk masyarakat Kota Medan, Sumatera Utara.</p><button onClick={() => showInfo('MoveMedan adalah proyek edukasi independen. Kontak contoh: halo@movemedan.example. Belum ada akun media sosial resmi yang terhubung.')} className={`${button} mt-2 px-0 text-[#176b4d]`}>Kontak & informasi<Icon name="arrow" /></button></div></div><p className="border-t border-[#dfe7d8] px-6 py-5 text-center text-xs leading-6 text-slate-600">MoveMedan · Proyek edukasi independen. Tidak berafiliasi dengan operator. Data transportasi belum lengkap dan bukan informasi operasional langsung.</p></footer>
     {toast && <div role="status" className="fixed bottom-6 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center gap-3 rounded-xl bg-[#173f30] p-5 text-sm leading-6 text-white shadow-xl"><Icon name="check" /><span className="flex-1">{toast}</span><button onClick={() => setToast('')} aria-label="Tutup notifikasi" className="flex min-h-11 min-w-11 items-center justify-center"><Icon name="close" /></button></div>}
-    {(modal === 'login' || modal === 'signup') && <Modal title={modal === 'login' ? 'Selamat datang kembali.' : 'Mulai langkah hijaumu.'} close={() => setModal(null)}><p className="mb-6 text-sm leading-7 text-slate-600">Satu akun untuk belajar, mengikuti tantangan, dan menyimpan setiap pencapaianmu.</p><form className="space-y-5" onSubmit={async e => { e.preventDefault(); const isSignup = modal === 'signup'; const form = new FormData(e.currentTarget); if (await mutate({ action: isSignup ? 'signup' : 'login', name: form.get('name'), email: form.get('email'), password: form.get('password') })) { setModal(lesson ? 'lesson' : null); setToast(isSignup ? 'Akun berhasil dibuat! Progres akan tersimpan di akunmu.' : 'Berhasil masuk. Progres akan tersimpan di akunmu.') } }}>{modal === 'signup' && <label className="block text-sm font-semibold">Nama lengkap<input name="name" maxLength={80} autoComplete="name" required className={field} placeholder="Nama kamu" /></label>}<label className="block text-sm font-semibold">Alamat email<input name="email" type="email" maxLength={254} autoComplete="email" required className={field} placeholder="nama@email.com" /></label><label className="block text-sm font-semibold">Kata sandi<div className="relative mt-2"><input name="password" type={showPassword ? 'text' : 'password'} minLength={8} maxLength={128} autoComplete={modal === 'signup' ? 'new-password' : 'current-password'} required className={`${field} mt-0 pr-24`} placeholder="Minimal 8 karakter" /><button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#176b4d] hover:bg-[#edf3e5]">{showPassword ? 'Sembunyikan' : 'Tampilkan'}</button></div></label>{error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}<button disabled={busy} className={${primary} w-full}>{busy ? 'Memproses…' : modal === 'signup' ? 'Buat Akun' : 'Masuk'}<Icon name="arrow" /></button><button type="button" className={${button} w-full text-[#176b4d]} onClick={() => setModal(modal === 'login' ? 'signup' : 'login')}>{modal === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}</button><p className="text-xs leading-6 text-slate-600">Gunakan kata sandi minimal 8 karakter. Pastikan email aktif agar progres dan pencapaianmu tersimpan aman.</p></form></Modal>}
-    {modal === 'lesson' && lesson && <Modal title={lesson.title} close={() => { setModal(null); setLesson(null) }}><p className="mb-4 text-xs font-semibold tracking-widest text-[#176b4d]">{lesson.category} · +{lesson.points} POIN</p><Progress value={(step + 1) / ((lesson.steps?.length ?? 0) + 1) * 100} label="Kemajuan membaca materi" />{step < (lesson.steps?.length ?? 0) ? <div className="mt-6"><span className="inline-flex rounded-xl bg-[#e8f0df] p-4 text-[#176b4d]"><Icon name="book" large /></span><p className="mt-5 text-xs font-semibold text-slate-600">LANGKAH {step + 1} DARI {lesson.steps?.length}</p><h3 className="mt-3 text-xl font-semibold">{lesson.steps?.[step]?.title}</h3><p className="mt-4 text-base leading-8 text-slate-600">{lesson.steps?.[step]?.body}</p><div className="mt-7 flex justify-between gap-3"><button className={secondary} disabled={step === 0} onClick={() => setStep(step - 1)}>Sebelumnya</button><button className={primary} onClick={() => setStep(step + 1)}>{step + 1 === lesson.steps?.length ? 'Mulai Kuis' : 'Selanjutnya'}<Icon name="arrow" /></button></div></div> : <div className="mt-6"><h3 className="text-xl font-semibold">Cek pemahamanmu</h3><p className="mt-4 text-base leading-7">{lesson.question}</p><fieldset className="mt-5 space-y-3"><legend className="sr-only">Pilih satu jawaban</legend>{(lesson.options ?? []).map((o, i) => <label key={o.id ?? i} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm ${answer === i ? 'border-[#176b4d] bg-[#edf4e5]' : 'border-[#dae3d3] bg-white'}`}><input type="radio" name="quiz" value={i} checked={answer === i} onChange={() => setAnswer(i)} className="h-4 w-4 accent-[#176b4d]" />{o.label}</label>)}</fieldset>{error && <p role="alert" className="mt-4 text-sm text-red-800">{error}</p>}<div className="mt-6 flex flex-wrap justify-between gap-3"><button className={secondary} onClick={() => setStep(0)}>Baca Kembali</button><button disabled={busy || answer === null || lessonEvents.some(e => relationId(e.module) === lesson.id)} className={primary} onClick={async () => { if (requireLogin()) return; if (await mutate({ action: 'lesson', id: lesson.id, answer })) { setModal(null); setLesson(null); setToast(`Materi selesai! +${lesson.points} poin. Lencana ${lesson.badge} diperoleh.`) } }}>{lessonEvents.some(e => relationId(e.module) === lesson.id) ? 'Poin Sudah Diterima' : busy ? 'Menyimpan…' : 'Kirim Jawaban & Raih Poin'}<Icon name="award" /></button></div></div>}</Modal>}
-    {modal === 'route' && selectedRoute && <Modal title={selectedRoute.title} close={() => setModal(null)}><p className="text-sm font-semibold text-[#176b4d]">{selectedRoute.code} · {selectedRoute.status}</p><p className="mt-4 text-sm leading-7 text-slate-600">{selectedRoute.note}</p><h3 className="mt-6 font-semibold">Titik yang tercatat pada database</h3><ol className="my-5 space-y-3 border-l-2 border-[#c5d8b4] pl-5">{routeStops.map(s => <li key={s.id} className="text-sm leading-6">{s.code && `${s.code} · `}{s.title}<span className="block text-xs text-slate-600">{s.status}</span></li>)}</ol>{!routeStops.length && <p className="my-4 text-sm text-slate-600">Daftar halte belum terverifikasi. Titik awal: {selectedRoute.start}; tujuan: {selectedRoute.end}.</p>}<p className="text-xs leading-6 text-slate-600">Sumber: {selectedRoute.source}<br />Diakses: {new Date(selectedRoute.checkedAt).toLocaleDateString('id-ID')}<br />Tidak ada pelacakan kedatangan bus langsung.</p><a href={selectedRoute.sourceURL} target="_blank" rel="noreferrer" className={`${primary} mt-5`}>Periksa Sumber<Icon name="arrow" /></a></Modal>}
-    {modal === 'info' && <Modal title="Tentang MoveMedan" close={() => setModal(null)}><p className="text-base leading-8 text-slate-600">{info}</p></Modal>}
+
+    {(modal === 'login' || modal === 'signup') && (
+      <Modal
+        title={modal === 'login' ? 'Selamat datang kembali.' : 'Mulai langkah hijaumu.'}
+        close={() => setModal(null)}
+      >
+        <p className="mb-6 text-sm leading-7 text-slate-600">
+          Satu akun untuk belajar, mengikuti tantangan, dan menyimpan setiap pencapaianmu.
+        </p>
+
+        <form
+          className="space-y-5"
+          onSubmit={async e => {
+            e.preventDefault()
+            const isSignup = modal === 'signup'
+            const form = new FormData(e.currentTarget)
+
+            if (
+              await mutate({
+                action: isSignup ? 'signup' : 'login',
+                name: form.get('name'),
+                email: form.get('email'),
+                password: form.get('password'),
+              })
+            ) {
+              setModal(lesson ? 'lesson' : null)
+              setToast(
+                isSignup
+                  ? 'Akun berhasil dibuat! Progres akan tersimpan di akunmu.'
+                  : 'Berhasil masuk. Progres akan tersimpan di akunmu.'
+              )
+            }
+          }}
+        >
+          {modal === 'signup' && (
+            <label className="block text-sm font-semibold">
+              Nama lengkap
+              <input
+                name="name"
+                maxLength={80}
+                autoComplete="name"
+                required
+                className={field}
+                placeholder="Nama kamu"
+              />
+            </label>
+          )}
+
+          <label className="block text-sm font-semibold">
+            Alamat email
+            <input
+              name="email"
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              required
+              className={field}
+              placeholder="nama@email.com"
+            />
+          </label>
+
+          <label className="block text-sm font-semibold">
+            Kata sandi
+            <div className="relative mt-2">
+              <input
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                minLength={8}
+                maxLength={128}
+                autoComplete={modal === 'signup' ? 'new-password' : 'current-password'}
+                required
+                className={`${field} mt-0 pr-24`}
+                placeholder="Minimal 8 karakter"
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword(v => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#176b4d] hover:bg-[#edf3e5]"
+              >
+                {showPassword ? 'Sembunyikan' : 'Tampilkan'}
+              </button>
+            </div>
+          </label>
+
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+              {error}
+            </p>
+          )}
+
+          <button
+            disabled={busy}
+            className={`${primary} w-full`}
+          >
+            {busy ? 'Memproses…' : modal === 'signup' ? 'Buat Akun' : 'Masuk'}
+            <Icon name="arrow" />
+          </button>
+
+          <button
+            type="button"
+            className={`${button} w-full text-[#176b4d]`}
+            onClick={() => setModal(modal === 'login' ? 'signup' : 'login')}
+          >
+            {modal === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}
+          </button>
+
+          <p className="text-xs leading-6 text-slate-600">
+            Gunakan kata sandi minimal 8 karakter. Pastikan email aktif agar progres dan pencapaianmu tersimpan aman.
+          </p>
+        </form>
+      </Modal>
+    )}
   </div>
 }
 
-function CarbonCalculator({ calculation, setCalculation }: { calculation: { distance: number; frequency: number; mode: string }; setCalculation: (v: { distance: number; frequency: number; mode: string }) => void }) {
-  const factors: Record<string, number> = { 'Sepeda Motor': .103, 'Mobil Pribadi': .192, 'Bus Umum (ilustrasi)': .041 }
-  const km = calculation.distance * calculation.frequency
-  const emission = km * factors[calculation.mode], bus = km * .041
-  return <><div className="grid gap-6 lg:grid-cols-2"><form className={`${card} space-y-6`} onSubmit={e => { e.preventDefault(); const data = new FormData(e.currentTarget); setCalculation({ distance: Number(data.get('distance')), frequency: Number(data.get('frequency')), mode: String(data.get('mode')) }) }}><h2 className="text-xl font-semibold">Ceritakan perjalananmu</h2><label className="block text-sm font-semibold">Jarak satu perjalanan (km)<input type="number" name="distance" min=".1" max="1000" step=".1" defaultValue={10} required className={field} /></label><label className="block text-sm font-semibold">Moda transportasi<select name="mode" className={field}>{Object.keys(factors).map(m => <option key={m}>{m}</option>)}</select></label><label className="block text-sm font-semibold">Jumlah perjalanan per minggu<input name="frequency" type="number" min="1" max="100" required defaultValue={10} className={field} /><span className="mt-2 block text-xs font-normal leading-6 text-slate-600">Pulang-pergi dihitung dua perjalanan. Contoh: 5 hari pulang-pergi = 10 perjalanan.</span></label><button className={`${primary} w-full`}>Hitung Emisi<Icon name="arrow" /></button></form><div className="rounded-2xl bg-[#e8f0df] p-7" aria-live="polite"><div className="flex items-center justify-between gap-4"><p className="text-xs font-semibold tracking-widest text-[#176b4d]">ESTIMASI EMISI MINGGUAN</p><Icon name="leaf" large /></div><p className="mt-5 text-5xl font-semibold">{emission.toFixed(2)} <span className="text-lg">kg CO₂</span></p><p className="mt-3 text-sm text-slate-600">{calculation.mode} · {km} km per minggu</p><div className="mt-7 space-y-5" role="img" aria-label={`Perbandingan untuk ${km} km: ${Object.entries(factors).map(([m, f]) => `${m} ${(km * f).toFixed(2)} kilogram CO2`).join(', ')}`}>{Object.entries(factors).map(([m, f], i) => <div key={m}><div className="mb-2 flex justify-between gap-4 text-sm"><span>{m}</span><strong>{(km * f).toFixed(2)} kg</strong></div><div className="h-5 rounded-full bg-white"><div className={`h-full rounded-full ${i === 2 ? 'bg-[#176b4d]' : i === 1 ? 'bg-[#cba64a]' : 'bg-[#8aaa70]'}`} style={{ width: `${f / .192 * 100}%` }} /></div></div>)}</div><div className="mt-7 rounded-xl bg-white p-5"><h3 className="font-semibold text-[#176b4d]">Potensi hemat {Math.max(0, emission - bus).toFixed(2)} kg CO₂ / minggu</h3><p className="mt-2 text-sm leading-7 text-slate-600">Jika perjalanan yang sama diganti dengan bus dalam skenario ilustrasi ini.</p></div></div></div><p className="mt-6 text-sm leading-7 text-slate-600">Estimasi edukasi, bukan pengukuran aktual. Faktor ilustratif per penumpang-km: motor 0,103; mobil 0,192; bus umum 0,041 kg CO₂. Faktor bus bukan faktor khusus bus listrik TransMedan; emisi listrik dan okupansi belum dimodelkan. Hasil tidak mencakup produksi kendaraan, dan tidak diklaim sebagai dampak nyata pengguna.</p><Link href="/tantangan" className={`${primary} mt-6`}>Coba Tantangan Mobilitas<Icon name="leaf" /></Link></>
+type CarbonCalculatorProps = {
+  calculation: {
+    distance: number
+    frequency: number
+    mode: string
+  }
+  setCalculation: React.Dispatch<
+    React.SetStateAction<{
+      distance: number
+      frequency: number
+      mode: string
+    }>
+  >
+}
+
+function CarbonCalculator({
+  calculation,
+  setCalculation,
+}: CarbonCalculatorProps) {
+  // Faktor ilustratif dalam kg CO2e per penumpang-km.
+  // Bukan faktor emisi resmi atau hasil pengukuran langsung.
+  const emissionFactors: Record<string, number> = {
+    'Sepeda Motor': 0.103,
+    Mobil: 0.192,
+    Bus: 0.089,
+    Sepeda: 0,
+    'Jalan Kaki': 0,
+  }
+
+  const factor = emissionFactors[calculation.mode] ?? 0
+  const totalEmission =
+    calculation.distance * calculation.frequency * factor
+
+  const updateCalculation = (
+    field: keyof CarbonCalculatorProps['calculation'],
+    value: string | number,
+  ) => {
+    setCalculation(previous => ({
+      ...previous,
+      [field]: value,
+    }))
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <div className={card}>
+          <div className="mb-6">
+            <span className="inline-flex rounded-xl bg-[#e8f0df] p-3 text-[#176b4d]">
+              <Icon name="leaf" large />
+            </span>
+            <h2 className="mt-4 text-xl font-semibold">
+              Data Perjalananmu
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Masukkan informasi perjalanan untuk menghitung estimasi jejak
+              karbon yang dihasilkan.
+            </p>
+          </div>
+
+          <div className="space-y-5">
+            <label className="block text-sm font-semibold">
+              Jarak perjalanan (km)
+              <input
+                type="number"
+                min="0"
+                max="10000"
+                step="0.1"
+                value={calculation.distance}
+                onChange={e =>
+                  updateCalculation(
+                    'distance',
+                    Math.max(0, Number(e.target.value)),
+                  )
+                }
+                className={field}
+              />
+              <span className="mt-2 block text-xs font-normal text-slate-500">
+                Masukkan jarak untuk satu kali perjalanan.
+              </span>
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Frekuensi perjalanan per bulan
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                step="1"
+                value={calculation.frequency}
+                onChange={e =>
+                  updateCalculation(
+                    'frequency',
+                    Math.max(0, Math.floor(Number(e.target.value))),
+                  )
+                }
+                className={field}
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Moda transportasi
+              <select
+                value={calculation.mode}
+                onChange={e =>
+                  updateCalculation('mode', e.target.value)
+                }
+                className={field}
+              >
+                {Object.keys(emissionFactors).map(mode => (
+                  <option key={mode} value={mode}>
+                    {mode}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-col rounded-2xl bg-[#173f30] p-7 text-white">
+          <span className="inline-flex w-fit rounded-xl bg-white/10 p-3 text-[#cbdcb2]">
+            <Icon name="leaf" large />
+          </span>
+
+          <p className="mt-7 text-sm font-medium text-[#cbdcb2]">
+            Estimasi Emisi Karbon Bulanan
+          </p>
+
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-5xl font-semibold tracking-tight">
+              {totalEmission.toFixed(2)}
+            </span>
+            <span className="text-sm text-slate-300">kg CO2e</span>
+          </div>
+
+          <p className="mt-5 text-sm leading-7 text-slate-300">
+            Berdasarkan perjalanan sejauh {calculation.distance} km,
+            sebanyak {calculation.frequency} kali per bulan menggunakan{' '}
+            {calculation.mode}.
+          </p>
+
+          <div className="mt-auto border-t border-white/20 pt-5">
+            <p className="text-xs leading-6 text-slate-300">
+              Hasil ini merupakan estimasi sederhana berdasarkan faktor
+              emisi ilustratif. Emisi sebenarnya dapat berbeda tergantung
+              jenis kendaraan, bahan bakar, kapasitas penumpang, dan kondisi
+              perjalanan.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className={card}>
+        <h2 className="text-lg font-semibold">Rincian Perhitungan</h2>
+
+        <p className="mt-3 text-sm leading-7 text-slate-600">
+          Emisi bulanan dihitung dengan mengalikan jarak perjalanan,
+          frekuensi perjalanan, dan faktor emisi moda transportasi.
+        </p>
+
+        <div className="mt-5 rounded-xl bg-[#edf3e7] p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#176b4d]">
+            Rumus Perhitungan
+          </p>
+
+          <p className="mt-3 text-lg font-semibold text-[#193e30]">
+            Emisi = Jarak × Frekuensi × Faktor Emisi
+          </p>
+
+          <p className="mt-3 text-sm text-slate-600">
+            {calculation.distance} × {calculation.frequency} × {factor}
+          </p>
+
+          <p className="mt-2 text-2xl font-semibold text-[#176b4d]">
+            = {totalEmission.toFixed(3)} kg CO2e/bulan
+          </p>
+        </div>
+
+        <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#e0e7da] p-4">
+          <Icon name="leaf" />
+          <p className="text-xs leading-6 text-slate-600">
+            Sepeda dan jalan kaki menggunakan faktor emisi operasional
+            langsung sebesar 0 dalam kalkulator sederhana ini. Emisi dari
+            produksi kendaraan, infrastruktur, dan sumber tidak langsung
+            belum dihitung.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
 }
