@@ -46,6 +46,27 @@ export const Users: CollectionConfig = {
         `
       },
     },
+    verify: {
+      generateEmailSubject: () => 'Verifikasi Email Akun MoveMedan',
+      generateEmailHTML: (args) => {
+        const token = args?.token ?? ''
+        const serverURL =
+          args?.req?.payload?.config?.serverURL ||
+          process.env.PAYLOAD_PUBLIC_SERVER_URL ||
+          'http://localhost:3000'
+        const verifyUrl = '__SERVER_URL__/verifikasi-email?token=__TOKEN__'
+          .replace('__SERVER_URL__', serverURL)
+          .replace('__TOKEN__', token)
+        return [
+          '<div style="font-family: sans-serif; line-height: 1.6; color: #1f2937;">',
+          '<h2>Verifikasi Email MoveMedan</h2>',
+          '<p>Terima kasih telah mendaftar di MoveMedan. Aktifkan akun kamu melalui tautan berikut:</p>',
+          '<p><a href="' + verifyUrl + '">' + verifyUrl + '</a></p>',
+          '<p>Jika kamu tidak merasa mendaftar akun MoveMedan, abaikan email ini.</p>',
+          '</div>',
+        ].join('')
+      },
+    },
     strategies: [{
       name: 'movemedan-users-jwt',
       authenticate: async args => {

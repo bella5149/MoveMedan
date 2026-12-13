@@ -90,6 +90,23 @@ export async function POST(request: Request) {
           overrideAccess: false,
           data: { email: creds.email, password: creds.password, name: nameCheck.name },
         })
+
+        return json({ ok: true, needsVerification: true })
+      }
+
+      const foundUsers = await payload.find({
+        collection: 'users',
+        overrideAccess: true,
+        where: { email: { equals: creds.email } },
+        limit: 1,
+      })
+
+      const targetUser = foundUsers.docs[0] as { _verified?: boolean } | undefined
+      if (targetUser && targetUser._verified === false) {
+        return json(
+          { error: 'Verifikasi email dulu. Cek kotak masuk kamu.' },
+          403,
+        )
       }
 
       await appAuth.login(creds.email, creds.password)
