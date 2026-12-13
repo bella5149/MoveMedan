@@ -26,6 +26,26 @@ export const Users: CollectionConfig = {
   slug: 'users',
   auth: {
     tokenExpiration: 7200, useSessions: false, maxLoginAttempts: 8, lockTime: 600000,
+    forgotPassword: {
+      generateEmailSubject: () => 'Reset Kata Sandi Akun MoveMedan',
+      generateEmailHTML: (args) => {
+        const token = args?.token ?? ''
+        const serverURL =
+          args?.req?.payload?.config?.serverURL ||
+          process.env.PAYLOAD_PUBLIC_SERVER_URL ||
+          'http://localhost:3000'
+        const resetUrl = `/reset-password?token=`
+        return `
+          <div style="font-family: sans-serif; line-height: 1.6; color: #1f2937;">
+            <h2>Reset Kata Sandi MoveMedan</h2>
+            <p>Kami menerima permintaan untuk mengatur ulang kata sandi akun MoveMedan kamu.</p>
+            <p>Klik tautan berikut untuk membuat kata sandi baru:</p>
+            <p><a href=""></a></p>
+            <p>Jika kamu tidak meminta pengaturan ulang kata sandi, abaikan email ini.</p>
+          </div>
+        `
+      },
+    },
     strategies: [{
       name: 'movemedan-users-jwt',
       authenticate: async args => {
