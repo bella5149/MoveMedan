@@ -1,35 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
-@theme {
-  --font-sans: 'Inter', sans-serif;
-  --breakpoint-md: 800px;
-}
-
-@layer base {
-  button, a, input, select { outline-offset: 4px; }
-  button, a { -webkit-tap-highlight-color: transparent; }
-  button:focus-visible, a:focus-visible { outline: 2px solid #176b4d; }
-}
-
-.figma-custom-code-fragment {
-  display: contents;
-}
-
-.figma-bypass-link {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 2147483647;
-  transform: translateY(-150%);
-  border-radius: 6px;
-  background: #111827;
-  color: #fff;
-  padding: 8px 12px;
-  font: 600 14px/1.2 system-ui, sans-serif;
-  text-decoration: none;
-}
-
-.figma-bypass-link:focus {
-  transform: translateY(0);
+html,
+body {
+  background-color: #f4f7f4;
+  color: #0f172a;
 }
