@@ -64,6 +64,8 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
   const [sessionError, setSessionError] = useState('')
   const [modal, setModal] = useState<'login' | 'signup' | 'lesson' | 'route' | 'info' | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('')
+  const [resendingVerify, setResendingVerify] = useState(false)
   const [info, setInfo] = useState('')
   const [menu, setMenu] = useState(false)
   const [lesson, setLesson] = useState<LearningModule | null>(null)
@@ -89,7 +91,7 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
     finally { setSessionReady(true) }
   }
   useEffect(() => { void refreshSession() }, [])
-  useEffect(() => { setError(''); setShowPassword(false) }, [modal])
+  useEffect(() => { setError(''); setShowPassword(false); setPendingVerifyEmail('') }, [modal])
   useEffect(() => { if (toast) { const timer = setTimeout(() => setToast(''), 6000); return () => clearTimeout(timer) } }, [toast])
   const mutate = async (data: Record<string, unknown>) => {
     setBusy(true); setError('')
@@ -228,21 +230,52 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
             e.preventDefault()
             const isSignup = modal === 'signup'
             const form = new FormData(e.currentTarget)
+            const emailVal = String(form.get('email') ?? '').trim()
+            const passwordVal = String(form.get('password') ?? '')
+            const nameVal = String(form.get('name') ?? '')
 
-            if (
-              await mutate({
-                action: isSignup ? 'signup' : 'login',
-                name: form.get('name'),
-                email: form.get('email'),
-                password: form.get('password'),
+            setBusy(true)
+            setError('')
+            setPendingVerifyEmail('')
+
+            try {
+              const response = await fetch('/api/auth', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-movemedan': '1',
+                },
+                body: JSON.stringify(
+                  isSignup
+                    ? { action: 'signup', name: nameVal, email: emailVal, password: passwordVal }
+                    : { action: 'login', email: emailVal, password: passwordVal },
+                ),
               })
-            ) {
+              const result = await response.json().catch(() => ({}))
+
+              if (!response.ok) {
+                if (response.status === 403 && emailVal) {
+                  setPendingVerifyEmail(emailVal)
+                }
+                setError(result.error || 'Permintaan autentikasi gagal.')
+                return
+              }
+
+              if (isSignup && result.needsVerification) {
+                setModal(null)
+                setToast(
+                  'Akun berhasil dibuat! Cek email kamu untuk tautan verifikasi sebelum masuk.',
+                )
+                return
+              }
+
+              await refreshSession()
               setModal(lesson ? 'lesson' : null)
-              setToast(
-                isSignup
-                  ? 'Akun berhasil dibuat! Progres akan tersimpan di akunmu.'
-                  : 'Berhasil masuk. Progres akan tersimpan di akunmu.'
-              )
+              setToast('Berhasil masuk. Progres akan tersimpan di akunmu.')
+            } catch {
+              setError('Koneksi terputus. Coba lagi.')
+            } finally {
+              setBusy(false)
             }
           }}
         >
@@ -298,9 +331,49 @@ export default function MoveMedan({ catalog, view = 'beranda' }: { catalog: Move
           </label>
 
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
-              {error}
-            </p>
+            <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800 space-y-2">
+              <p>{error}</p>
+              {pendingVerifyEmail && (
+                <button
+                  type="button"
+                  disabled={resendingVerify}
+                  onClick={async () => {
+                    setResendingVerify(true)
+                    try {
+                      const res = await fetch('/api/auth', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'x-movemedan': '1',
+                        },
+                        body: JSON.stringify({
+                          action: 'resend-verification',
+                          email: pendingVerifyEmail,
+                        }),
+                      })
+                      const data = await res.json().catch(() => ({}))
+                      if (!res.ok) {
+                        setError(data.error || 'Gagal mengirim ulang email verifikasi.')
+                      } else {
+                        setPendingVerifyEmail('')
+                        setError('')
+                        setToast(
+                          data.message ||
+                            'Jika email terdaftar dan belum terverifikasi, tautan verifikasi baru telah dikirim.',
+                        )
+                      }
+                    } catch {
+                      setError('Koneksi terputus saat mengirim ulang email verifikasi.')
+                    } finally {
+                      setResendingVerify(false)
+                    }
+                  }}
+                  className="inline-flex items-center rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 hover:bg-red-100 disabled:opacity-60"
+                >
+                  {resendingVerify ? 'Mengirim ulang…' : 'Kirim Ulang Email Verifikasi'}
+                </button>
+              )}
+            </div>
           )}
 
           <button
