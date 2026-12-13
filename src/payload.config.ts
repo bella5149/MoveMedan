@@ -2,6 +2,7 @@
 import path from 'path'
 import { buildConfig } from 'payload'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { mcpPlugin } from '@payloadcms/plugin-mcp'
 import { en as adminLanguage } from '@payloadcms/translations/languages/en'
 import { fileURLToPath } from 'url'
@@ -34,6 +35,21 @@ export default buildConfig({
       url: process.env.DATABASE_URL || 'file:./movemedan.db',
     },
   }),
+
+  email: process.env.SMTP_HOST
+    ? nodemailerAdapter({
+        defaultFromAddress: process.env.SMTP_FROM || 'noreply@movemedan.id',
+        defaultFromName: 'MoveMedan',
+        transportOptions: {
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT || 587),
+          auth: {
+            user: process.env.SMTP_USER || '',
+            pass: process.env.SMTP_PASS || '',
+          },
+        },
+      })
+    : nodemailerAdapter(),
 
   admin: {
     user: Admins.slug,

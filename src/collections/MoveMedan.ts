@@ -26,6 +26,47 @@ export const Users: CollectionConfig = {
   slug: 'users',
   auth: {
     tokenExpiration: 7200, useSessions: false, maxLoginAttempts: 8, lockTime: 600000,
+    forgotPassword: {
+      generateEmailSubject: () => 'Reset Kata Sandi Akun MoveMedan',
+      generateEmailHTML: (args) => {
+        const token = args?.token ?? ''
+        const serverURL =
+          args?.req?.payload?.config?.serverURL ||
+          process.env.PAYLOAD_PUBLIC_SERVER_URL ||
+          'http://localhost:3000'
+        const resetUrl = `/reset-password?token=`
+        return `
+          <div style="font-family: sans-serif; line-height: 1.6; color: #1f2937;">
+            <h2>Reset Kata Sandi MoveMedan</h2>
+            <p>Kami menerima permintaan untuk mengatur ulang kata sandi akun MoveMedan kamu.</p>
+            <p>Klik tautan berikut untuk membuat kata sandi baru:</p>
+            <p><a href=""></a></p>
+            <p>Jika kamu tidak meminta pengaturan ulang kata sandi, abaikan email ini.</p>
+          </div>
+        `
+      },
+    },
+    verify: {
+      generateEmailSubject: () => 'Verifikasi Email Akun MoveMedan',
+      generateEmailHTML: (args) => {
+        const token = args?.token ?? ''
+        const serverURL =
+          args?.req?.payload?.config?.serverURL ||
+          process.env.PAYLOAD_PUBLIC_SERVER_URL ||
+          'http://localhost:3000'
+        const verifyUrl = '__SERVER_URL__/verifikasi-email?token=__TOKEN__'
+          .replace('__SERVER_URL__', serverURL)
+          .replace('__TOKEN__', token)
+        return [
+          '<div style="font-family: sans-serif; line-height: 1.6; color: #1f2937;">',
+          '<h2>Verifikasi Email MoveMedan</h2>',
+          '<p>Terima kasih telah mendaftar di MoveMedan. Aktifkan akun kamu melalui tautan berikut:</p>',
+          '<p><a href="' + verifyUrl + '">' + verifyUrl + '</a></p>',
+          '<p>Jika kamu tidak merasa mendaftar akun MoveMedan, abaikan email ini.</p>',
+          '</div>',
+        ].join('')
+      },
+    },
     strategies: [{
       name: 'movemedan-users-jwt',
       authenticate: async args => {
@@ -38,7 +79,7 @@ export const Users: CollectionConfig = {
   access: {
     admin: deny, create: () => true,
     read: ({ req }) => req.user?.collection === 'admins' ? true : req.user?.collection === 'users' ? { id: { equals: req.user.id } } : false,
-    update: admin, delete: admin,
+    update: ({ req }) => req.user?.collection === 'admins' ? true : req.user?.collection === 'users' ? { id: { equals: req.user.id } } : false, delete: admin,
   },
   fields: [{ name: 'name', type: 'text', required: true, maxLength: 80 }],
 }
