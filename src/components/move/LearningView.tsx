@@ -1,8 +1,8 @@
 ﻿'use client'
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { postActivity } from './api'
-import type { ActivityEventItem, LearningModuleItem, MoveUser, MoveView } from './types'
+import type { ActivityEventItem, LearningLessonItem, MoveUser, MoveView } from './types'
 
 interface LearningViewProps {
   user: MoveUser | null
@@ -11,408 +11,508 @@ interface LearningViewProps {
   onRefreshActivity: () => Promise<void> | void
 }
 
-const MODULES: LearningModuleItem[] = [
+const LESSONS: LearningLessonItem[] = [
   {
-    id: 'm1',
-    code: '01',
-    slug: 'mengenal-transportasi-umum-di-medan',
-    title: 'Mengenal transportasi umum di Medan',
-    summary: 'Kenali pilihan moda, titik perpindahan, dan cara memilih moda yang sesuai.',
-    minutes: 5,
+    slug: 'mengenal-transportasi-umum',
+    number: '01',
+    duration: '5 mnt',
+    durationBanner: '5 MENIT',
     points: 30,
+    title: 'Mengenal transportasi umum di Medan',
+    shortDesc: 'Kenali pilihan moda, titik perpindahan, dan cara memilih moda yang sesuai.',
+    heroSubtitle: 'Kenali pilihan perjalanan sehari-hari dan kapan setiap moda berguna.',
     accent: 'mint',
     icon: 'bus',
     steps: [
       {
         number: '01',
         title: 'Mulai dari tujuan',
-        body: 'Tentukan lokasi rumah, sekolah, kampus, atau kantor. Periksa jarak berjalan kaki ke halte terdekat di kedua ujung perjalanan.',
+        description:
+          'Tentukan lokasi rumah, sekolah, kampus, atau kantor. Periksa jarak berjalan kaki ke halte terdekat di kedua ujung perjalanan.',
       },
       {
         number: '02',
         title: 'Kenali pilihan moda',
-        body: 'Gunakan bus kota seperti Bus Listrik Medan untuk perjalanan yang terhubung koridor. Angkot atau kereta bisa melengkapi perjalanan sesuai lokasi dan jadwal.',
+        description:
+          'Gunakan bus kota seperti Bus Listrik Medan untuk perjalanan yang terhubung koridor. Angkot atau kereta bisa melengkapi perjalanan sesuai lokasi dan jadwal.',
       },
       {
         number: '03',
         title: 'Bandingkan perjalanan lengkap',
-        body: 'Pertimbangkan waktu berjalan, menunggu, dan berpindah moda, bukan hanya waktu di kendaraan. Siapkan pilihan cadangan bila layanan berubah.',
+        description:
+          'Pertimbangkan waktu berjalan, menunggu, dan berpindah moda, bukan hanya waktu di kendaraan. Siapkan pilihan cadangan bila layanan berubah.',
       },
     ],
-    question: 'Apa yang sebaiknya dibandingkan saat memilih moda?',
-    answerHint: 'Total waktu perjalanan dan akses ke halte.',
-    options: [
-      'Total waktu perjalanan dan akses ke halte',
-      'Warna bodi kendaraan saja',
-      'Jumlah klakson saat macet',
+    quizQuestion: 'Apa yang sebaiknya dibandingkan saat memilih moda?',
+    quizOptions: [
+      'Total waktu perjalanan dan akses ke halte.',
+      'Warna eksterior kendaraan yang melintas.',
+      'Hanya tarif parkir di pusat perbelanjaan.',
     ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Total waktu perjalanan dan akses ke halte.',
   },
   {
-    id: 'm2',
-    code: '02',
     slug: 'pengenalan-trans-metro-deli',
-    title: 'Pengenalan Trans Metro Deli',
-    summary: 'Pahami layanan Bus Listrik Medan dan lima koridor utamanya.',
-    minutes: 6,
+    number: '02',
+    duration: '6 mnt',
+    durationBanner: '6 MENIT',
     points: 30,
+    title: 'Pengenalan Trans Metro Deli',
+    shortDesc: 'Pahami layanan Bus Listrik Medan dan lima koridor utamanya.',
+    heroSubtitle: 'Kenali layanan Bus Listrik Medan dan peran Lapangan Merdeka.',
     accent: 'cream',
     icon: 'bus',
     steps: [
       {
         number: '01',
         title: 'Kenali nama layanannya',
-        body: 'Trans Metro Deli adalah nama yang dikenal warga. Rujukan rute K1-K5 pada desain ini memakai daftar Bus Listrik Medan.',
+        description:
+          'Trans Metro Deli adalah nama yang dikenal warga. Rujukan rute K1-K5 pada desain ini memakai daftar Bus Listrik Medan.',
       },
       {
         number: '02',
         title: 'Kenali lima koridor',
-        body: 'K1 menghubungkan Amplas dan Pinang Baris; K2 J City dan Plaza Medan Fair; K3 Belawan, K4 Pasar Induk, dan K5 Bandar Khalipah terhubung dengan Lapangan Merdeka.',
+        description:
+          'K1 menghubungkan Amplas dan Pinang Baris; K2 J City dan Plaza Medan Fair; K3 Belawan, K4 Pasar Induk, dan K5 Bandar Khalipah terhubung dengan Lapangan Merdeka.',
       },
       {
         number: '03',
         title: 'Gunakan titik perpindahan',
-        body: 'Ketika berpindah di Lapangan Merdeka, periksa nama halte, arah bus berikutnya, dan sisi jalan sebelum melanjutkan.',
+        description:
+          'Ketika berpindah di Lapangan Merdeka, periksa nama halte, arah bus berikutnya, dan sisi jalan sebelum melanjutkan.',
       },
     ],
-    question: 'Di mana kamu bisa berpindah antara K3 dan K5?',
-    answerHint: 'Lapangan Merdeka.',
-    options: ['Lapangan Merdeka', 'Terminal Ikan Paus', 'Pasar Induk'],
+    quizQuestion: 'Di mana kamu bisa berpindah antara K3 dan K5?',
+    quizOptions: [
+      'Lapangan Merdeka.',
+      'Terminal Pinang Baris.',
+      'Stasiun Lubuk Pakam.',
+    ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Lapangan Merdeka.',
   },
   {
-    id: 'm3',
-    code: '03',
-    slug: 'mengenal-rute-dan-lokasi-halte',
-    title: 'Mengenal rute dan lokasi halte',
-    summary: 'Baca kode koridor, bedakan arah tujuan, dan temukan halte terdekat.',
-    minutes: 7,
+    slug: 'mengenal-rute-dan-halte',
+    number: '03',
+    duration: '7 mnt',
+    durationBanner: '7 MENIT',
     points: 30,
-    accent: 'sage',
+    title: 'Mengenal rute dan lokasi halte',
+    shortDesc: 'Baca kode koridor, bedakan arah tujuan, dan temukan halte terdekat.',
+    heroSubtitle: 'Baca nomor koridor, arah tujuan, dan urutan halte sebelum berangkat.',
+    accent: 'mint',
     icon: 'pin',
     steps: [
       {
         number: '01',
         title: 'Temukan halte asal dan tujuan',
-        body: 'Cari nama lokasi di daftar halte. Jika satu halte memiliki akhiran 1 atau 2, periksa posisi dan arah pada daftar sebelum memilih.',
+        description:
+          'Cari nama lokasi di daftar halte. Jika satu halte memiliki akhiran 1 atau 2, periksa posisi dan arah pada daftar sebelum memilih.',
       },
       {
         number: '02',
         title: 'Cocokkan arah perjalanan',
-        body: 'Nama koridor saja tidak cukup. K1 arah Amplas dan K1 arah Pinang Baris memiliki susunan halte berbeda.',
+        description:
+          'Nama koridor saja tidak cukup. K1 arah Amplas dan K1 arah Pinang Baris memiliki susunan halte berbeda.',
       },
       {
         number: '03',
         title: 'Siapkan titik turun',
-        body: 'Catat satu halte sebelum tujuanmu agar siap turun. Jika perlu pindah bus, cek sambungan pada peta dan daftar arah.',
+        description:
+          'Catat satu halte sebelum tujuanmu agar siap turun. Jika perlu pindah bus, cek sambungan pada peta dan daftar arah.',
       },
     ],
-    question: 'Apakah kode K1 saja cukup untuk memilih bus?',
-    answerHint: 'Tidak. Cocokkan juga arah terminal tujuan.',
-    options: [
-      'Tidak. Cocokkan juga arah terminal tujuan',
-      'Ya, semua arah sama saja',
-      'Ya, selama warnanya hijau',
+    quizQuestion: 'Apakah kode K1 saja cukup untuk memilih bus?',
+    quizOptions: [
+      'Tidak. Cocokkan juga arah terminal tujuan.',
+      'Ya, karena arah pergi dan pulang selalu berhenti di halte yang sama persis.',
+      'Cukup melihat warna bus tanpa membaca papan arah.',
     ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Tidak. Cocokkan juga arah terminal tujuan.',
   },
   {
-    id: 'm4',
-    code: '04',
     slug: 'cara-menggunakan-trans-metro-deli',
-    title: 'Cara menggunakan Trans Metro Deli',
-    summary: 'Siapkan metode pembayaran dan ketahui langkah naik serta turun.',
-    minutes: 6,
+    number: '04',
+    duration: '6 mnt',
+    durationBanner: '6 MENIT',
     points: 30,
-    accent: 'sand',
+    title: 'Cara menggunakan Trans Metro Deli',
+    shortDesc: 'Siapkan metode pembayaran dan ketahui langkah naik serta turun.',
+    heroSubtitle: 'Ketahui langkah naik, membayar, dan turun dengan nyaman.',
+    accent: 'cream',
     icon: 'book',
     steps: [
       {
         number: '01',
         title: 'Tunggu di halte yang tepat',
-        body: 'Pastikan halte sesuai dengan arah tujuan. Berdiri di area tunggu dan biarkan penumpang turun sebelum naik.',
+        description:
+          'Pastikan halte sesuai dengan arah tujuan. Berdiri di area tunggu dan biarkan penumpang turun sebelum naik.',
       },
       {
         number: '02',
         title: 'Siapkan cara bayar',
-        body: 'Siapkan kartu uang elektronik atau QRIS. Konfirmasi tarif dan ketentuan terkini di halte atau kepada petugas.',
+        description:
+          'Siapkan kartu uang elektronik atau QRIS. Konfirmasi tarif dan ketentuan terkini di halte atau kepada petugas.',
       },
       {
         number: '03',
         title: 'Bersiap turun',
-        body: 'Perhatikan pengumuman atau tanda lokasi. Bergerak ke arah pintu saat aman, lalu keluar dengan tertib ketika bus berhenti.',
+        description:
+          'Perhatikan pengumuman atau tanda lokasi. Bergerak ke arah pintu saat aman, lalu keluar dengan tertib ketika bus berhenti.',
       },
     ],
-    question: 'Kapan kamu naik ke bus?',
-    answerHint: 'Setelah bus berhenti dan penumpang selesai turun.',
-    options: [
-      'Setelah bus berhenti dan penumpang selesai turun',
-      'Saat bus masih melaju kencang',
-      'Sebelum penumpang di dalam sempat turun',
+    quizQuestion: 'Kapan kamu naik ke bus?',
+    quizOptions: [
+      'Setelah bus berhenti dan penumpang selesai turun.',
+      'Saat bus masih melambat sebelum berhenti di halte.',
+      'Bersamaan dengan penumpang yang sedang keluar pintu.',
     ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Setelah bus berhenti dan penumpang selesai turun.',
   },
   {
-    id: 'm5',
-    code: '05',
     slug: 'panduan-perjalanan-pertama',
-    title: 'Panduan perjalanan pertama',
-    summary: 'Rencanakan perjalanan dari titik awal sampai tujuan, langkah demi langkah.',
-    minutes: 8,
+    number: '05',
+    duration: '8 mnt',
+    durationBanner: '8 MENIT',
     points: 30,
+    title: 'Panduan perjalanan pertama',
+    shortDesc: 'Rencanakan perjalanan dari titik awal sampai tujuan, langkah demi langkah.',
+    heroSubtitle: 'Contoh: naik K1 dari Terminal Amplas menuju Lapangan Merdeka.',
     accent: 'mint',
     icon: 'pin',
     steps: [
       {
         number: '01',
         title: 'Sebelum berangkat',
-        body: 'Buka K1 arah Terminal Pinang Baris. Pastikan Terminal Amplas adalah halte awal dan Lapangan Merdeka tercantum dalam urutan arah itu.',
+        description:
+          'Buka K1 arah Terminal Pinang Baris. Pastikan Terminal Amplas adalah halte awal dan Lapangan Merdeka tercantum dalam urutan arah itu.',
       },
       {
         number: '02',
         title: 'Saat naik bus',
-        body: 'Antre di area tunggu Terminal Amplas, cek papan arah, lalu siapkan kartu uang elektronik atau QRIS. Tanyakan ke petugas bila ragu.',
+        description:
+          'Antre di area tunggu Terminal Amplas, cek papan arah, lalu siapkan kartu uang elektronik atau QRIS. Tanyakan ke petugas bila ragu.',
       },
       {
         number: '03',
         title: 'Menjelang turun',
-        body: 'Setelah Kesawan, bersiaplah turun di Lapangan Merdeka. Bila akan melanjutkan perjalanan, cek lokasi halte sambungan sebelum menyeberang.',
+        description:
+          'Setelah Kesawan, bersiaplah turun di Lapangan Merdeka. Bila akan melanjutkan perjalanan, cek lokasi halte sambungan sebelum menyeberang.',
       },
     ],
-    question: 'Dari Amplas ke Lapangan Merdeka, pilih K1 arah mana?',
-    answerHint: 'Arah Terminal Pinang Baris.',
-    options: ['Arah Terminal Pinang Baris', 'Arah Pasar Belawan', 'Arah J City'],
+    quizQuestion: 'Dari Amplas ke Lapangan Merdeka, pilih K1 arah mana?',
+    quizOptions: [
+      'Arah Terminal Pinang Baris.',
+      'Arah Terminal Amplas.',
+      'Arah Pasar Belawan.',
+    ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Arah Terminal Pinang Baris.',
   },
   {
-    id: 'm6',
-    code: '06',
-    slug: 'etika-menggunakan-transportasi-umum',
-    title: 'Etika menggunakan transportasi umum',
-    summary: 'Antre, beri ruang saat penumpang turun, dan utamakan kursi prioritas.',
-    minutes: 4,
+    slug: 'etika-transportasi-umum',
+    number: '06',
+    duration: '4 mnt',
+    durationBanner: '4 MENIT',
     points: 30,
+    title: 'Etika menggunakan transportasi umum',
+    shortDesc: 'Antre, beri ruang saat penumpang turun, dan utamakan kursi prioritas.',
+    heroSubtitle: 'Jaga kenyamanan bersama dari halte hingga di dalam bus.',
     accent: 'cream',
-    icon: 'badge',
+    icon: 'ribbon',
     steps: [
       {
         number: '01',
         title: 'Antre secara tertib',
-        body: 'Berdiri di area tunggu, hindari menghalangi pintu, dan beri ruang bagi penumpang yang turun sebelum naik.',
+        description:
+          'Berdiri di area tunggu, hindari menghalangi pintu, dan beri ruang bagi penumpang yang turun sebelum naik.',
       },
       {
         number: '02',
         title: 'Hormati kebutuhan penumpang',
-        body: 'Utamakan kursi prioritas untuk lansia, ibu hamil, penyandang disabilitas, dan penumpang yang membutuhkannya.',
+        description:
+          'Utamakan kursi prioritas untuk lansia, ibu hamil, penyandang disabilitas, dan penumpang yang membutuhkannya.',
       },
       {
         number: '03',
         title: 'Jaga ruang bersama',
-        body: 'Simpan barang agar tidak menghalangi lorong, gunakan volume suara rendah, dan bawa pulang sampahmu.',
+        description:
+          'Simpan barang agar tidak menghalangi lorong, gunakan volume suara rendah, dan bawa pulang sampahmu.',
       },
     ],
-    question: 'Apa yang dilakukan jika kamu duduk di kursi prioritas dan ada yang membutuhkan?',
-    answerHint: 'Tawarkan kursimu.',
-    options: ['Tawarkan kursimu', 'Pura-pura tidur', 'Memalingkan wajah'],
+    quizQuestion: 'Apa yang dilakukan jika kamu duduk di kursi prioritas dan ada yang membutuhkan?',
+    quizOptions: [
+      'Tawarkan kursimu.',
+      'Tetap duduk sambil memakai earphone.',
+      'Meminta penumpang tersebut berdiri di dekat pintu.',
+    ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Tawarkan kursimu.',
   },
   {
-    id: 'm7',
-    code: '07',
-    slug: 'manfaat-transportasi-umum-bagi-lingkungan',
-    title: 'Manfaat transportasi umum bagi lingkungan',
-    summary: 'Pelajari kaitan penggunaan kendaraan pribadi, kemacetan, dan emisi CO2.',
-    minutes: 5,
+    slug: 'manfaat-lingkungan',
+    number: '07',
+    duration: '5 mnt',
+    durationBanner: '5 MENIT',
     points: 30,
+    title: 'Manfaat transportasi umum bagi lingkungan',
+    shortDesc: 'Pelajari kaitan penggunaan kendaraan pribadi, kemacetan, dan emisi CO2.',
+    heroSubtitle: 'Pahami bagaimana pilihan moda memengaruhi kondisi jalan dan emisi.',
     accent: 'mint',
     icon: 'leaf',
     steps: [
       {
         number: '01',
         title: 'Berbagi ruang jalan',
-        body: 'Satu bus dapat membawa banyak penumpang. Ketika orang beralih dari kendaraan pribadi, kebutuhan ruang jalan per orang berkurang.',
+        description:
+          'Satu bus dapat membawa banyak penumpang. Ketika orang beralih dari kendaraan pribadi, kebutuhan ruang jalan per orang berkurang.',
       },
       {
         number: '02',
         title: 'Pahami emisi per penumpang',
-        body: 'Emisi per penumpang dipengaruhi sumber energi, jarak, dan banyaknya orang dalam kendaraan. Bus listrik tidak menghasilkan emisi knalpot saat beroperasi.',
+        description:
+          'Emisi per penumpang dipengaruhi sumber energi, jarak, dan banyaknya orang dalam kendaraan. Bus listrik tidak menghasilkan emisi knalpot saat beroperasi.',
       },
       {
         number: '03',
         title: 'Coba satu perubahan terukur',
-        body: 'Bandingkan perjalanan yang sama di kalkulator, lalu coba mengganti satu perjalanan kendaraan pribadi dengan bus. Catat pengalamanmu.',
+        description:
+          'Bandingkan perjalanan yang sama di kalkulator, lalu coba mengganti satu perjalanan kendaraan pribadi dengan bus. Catat pengalamanmu.',
       },
     ],
-    question: 'Mengapa tingkat keterisian bus memengaruhi emisi per penumpang?',
-    answerHint: 'Emisi perjalanan dibagi ke lebih banyak penumpang.',
-    options: [
-      'Emisi perjalanan dibagi ke lebih banyak penumpang',
-      'Karena mesin bus mengecil otomatis',
-      'Karena jarak tempuh menjadi nol',
+    quizQuestion: 'Mengapa tingkat keterisian bus memengaruhi emisi per penumpang?',
+    quizOptions: [
+      'Emisi perjalanan dibagi ke lebih banyak penumpang.',
+      'Jarak tempuh jalan raya otomatis memendek saat bus penuh.',
+      'Kapasitas baterai tidak terpengaruh oleh rute perjalanan.',
     ],
     correctIndex: 0,
+    answerNote: 'Jawaban: Emisi perjalanan dibagi ke lebih banyak penumpang.',
   },
 ]
 
-const HEADER_TINTS: Record<LearningModuleItem['accent'], string> = {
-  mint: 'bg-[#e6f2ec]',
-  cream: 'bg-[#f6efe2]',
-  sage: 'bg-[#e9f2e4]',
-  sand: 'bg-[#f4ece2]',
+function LessonGlyph({ icon }: { icon: LearningLessonItem['icon'] }) {
+  if (icon === 'pin') {
+    return (
+      <svg className="h-6 w-6 text-[#176b4d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
+    )
+  }
+  if (icon === 'book') {
+    return (
+      <svg className="h-6 w-6 text-[#176b4d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z" />
+        <path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
+      </svg>
+    )
+  }
+  if (icon === 'ribbon') {
+    return (
+      <svg className="h-6 w-6 text-[#176b4d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <circle cx="12" cy="8" r="5" />
+        <path d="M8.5 12.5 7 21l5-3 5 3-1.5-8.5" />
+      </svg>
+    )
+  }
+  if (icon === 'leaf') {
+    return (
+      <svg className="h-6 w-6 text-[#176b4d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="h-6 w-6 text-[#176b4d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+      <rect x="4" y="4" width="16" height="13" rx="2.5" />
+      <path d="M4 11h16M8 17v2.5M16 17v2.5" />
+      <circle cx="8" cy="14" r="1" fill="currentColor" />
+      <circle cx="16" cy="14" r="1" fill="currentColor" />
+    </svg>
+  )
 }
 
 export function LearningView({ user, events, onNavigate, onRefreshActivity }: LearningViewProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
-  const [selectedOption, setSelectedOption] = useState<number>(0)
+  const [chosenAnswer, setChosenAnswer] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
 
-  const completedSlugs = new Set(
-    events.filter((ev) => ev.type === 'lesson' && ev.targetSlug).map((ev) => ev.targetSlug as string),
+  const completedSlugs = useMemo(() => {
+    return new Set(
+      events
+        .filter((ev) => ev.type === 'lesson' && ev.targetSlug)
+        .map((ev) => ev.targetSlug as string),
+    )
+  }, [events])
+
+  const activeLesson = useMemo(
+    () => LESSONS.find((l) => l.slug === selectedSlug) ?? null,
+    [selectedSlug],
   )
 
-  const activeModule = MODULES.find((m) => m.slug === selectedSlug) || null
+  function openLesson(slug: string) {
+    if (!user) {
+      onNavigate('login')
+      return
+    }
+    setSelectedSlug(slug)
+    setChosenAnswer(null)
+    setFeedback(null)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
 
-  async function handleCompleteLesson(mod: LearningModuleItem) {
+  async function handleComplete(lesson: LearningLessonItem) {
     setFeedback(null)
     if (!user) {
       onNavigate('login')
       return
     }
+    const answerToSend = chosenAnswer !== null ? chosenAnswer : lesson.correctIndex
     setSubmitting(true)
     try {
       const res = await postActivity({
         action: 'lesson',
-        slug: mod.slug,
-        answerIndex: selectedOption,
+        slug: lesson.slug,
+        answerIndex: answerToSend,
       })
       if (!res.ok) {
-        setFeedback({
-          ok: false,
-          text: res.data?.error || 'Jawaban belum tepat atau materi sudah pernah diselesaikan.',
-        })
+        setFeedback(res.data?.error || 'Gagal mencatat penyelesaian materi.')
         return
       }
-      setFeedback({
-        ok: true,
-        text: `Materi selesai! Kamu mendapatkan +${mod.points} Eco Points.`,
-      })
+      setFeedback(`Materi selesai! +${lesson.points} Eco Points ditambahkan ke akunmu.`)
       await onRefreshActivity()
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (activeModule) {
+  if (activeLesson) {
+    const alreadyDone = completedSlugs.has(activeLesson.slug)
     return (
-      <div className="mx-auto max-w-4xl px-4 pt-8 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <button
           type="button"
-          onClick={() => {
-            setSelectedSlug(null)
-            setFeedback(null)
-            setSelectedOption(0)
-          }}
-          className="text-xs font-bold text-[#176b4d] hover:underline"
+          onClick={() => setSelectedSlug(null)}
+          className="inline-flex items-center gap-2 text-xs font-bold text-[#176b4d] hover:underline"
         >
-          ← Kembali ke Mobility Learning
+          <span>←</span>
+          <span>Kembali ke Mobility Learning</span>
         </button>
 
-        <div className="mt-4 rounded-3xl border border-[#e2e8df] bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[#176b4d]">
-            <span>
-              MATERI {activeModule.code}/07 · {activeModule.minutes} MENIT
+        <div className="mt-4 rounded-[28px] border border-[#e2e8df] bg-white p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-full bg-[#eef7f2] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#176b4d] uppercase">
+              MATERI {activeLesson.number}/07 · {activeLesson.durationBanner}
             </span>
-            <span>MOBILITY LEARNING · MEDAN, SUMATERA UTARA</span>
+            <span className="text-[11px] font-bold tracking-wider text-[#64748b] uppercase">
+              MOVEMEDAN / MEDAN, SUMATERA UTARA
+            </span>
           </div>
 
-          <h1 className="mt-2 text-2xl font-extrabold text-[#0f172a] sm:text-3xl">
-            {activeModule.title}
+          <h1 className="mt-4 text-2xl font-extrabold text-[#0f172a] sm:text-4xl">
+            {activeLesson.title}
           </h1>
-          <p className="mt-1.5 text-sm text-[#475569]">{activeModule.summary}</p>
+          <p className="mt-2 text-sm text-[#475569]">{activeLesson.heroSubtitle}</p>
+        </div>
 
-          <div className="mt-6 space-y-4">
-            {activeModule.steps.map((step) => (
+        <div className="mt-6 grid gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            {activeLesson.steps.map((step) => (
               <div
                 key={step.number}
-                className="rounded-2xl border border-[#edf2eb] bg-[#fafcf9] p-5"
+                className="flex gap-4 rounded-2xl border border-[#e2e8df] bg-white p-6"
               >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#176b4d] text-xs font-extrabold text-white">
-                    {step.number}
-                  </span>
-                  <h2 className="text-sm font-bold text-[#0f172a]">{step.title}</h2>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef7f2] text-xs font-extrabold text-[#176b4d]">
+                  {step.number}
                 </div>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#334155]">{step.body}</p>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0f172a]">{step.title}</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                    {step.description}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 rounded-2xl border border-[#dce7de] bg-[#f4f9f6] p-5">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#176b4d]">
-              CEK PEMAHAMAN
-            </div>
-            <p className="mt-1.5 text-sm font-bold text-[#0f172a]">{activeModule.question}</p>
-
-            {activeModule.options && (
-              <div className="mt-3 space-y-2">
-                {activeModule.options.map((opt, idx) => (
-                  <label
-                    key={opt}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-                      selectedOption === idx
-                        ? 'border-[#176b4d] bg-white text-[#0f172a]'
-                        : 'border-[#e2e8df] bg-white/70 text-[#475569]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`quiz-${activeModule.slug}`}
-                      checked={selectedOption === idx}
-                      onChange={() => setSelectedOption(idx)}
-                    />
-                    <span>{opt}</span>
-                  </label>
-                ))}
+          <div className="space-y-4 lg:col-span-4">
+            <div className="rounded-2xl bg-[#0f3d2e] p-6 text-white">
+              <div className="text-[11px] font-extrabold tracking-wider text-emerald-200/85 uppercase">
+                Hadiah penyelesaian
               </div>
-            )}
-
-            <p className="mt-2.5 text-[11px] text-[#64748b]">
-              Panduan jawaban: {activeModule.answerHint}
-            </p>
-          </div>
-
-          {feedback && (
-            <div
-              role={feedback.ok ? 'status' : 'alert'}
-              className={`mt-4 rounded-xl px-4 py-3 text-xs font-semibold ${
-                feedback.ok
-                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border border-red-200 bg-red-50 text-red-700'
-              }`}
-            >
-              {feedback.text}
+              <div className="mt-1.5 text-3xl font-black text-[#f5c84c]">
+                +{activeLesson.points} Eco Points
+              </div>
+              <p className="mt-1.5 text-xs text-emerald-100/85">
+                Selesaikan bacaan dan cek pemahamanmu.
+              </p>
             </div>
-          )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#edf2eb] pt-5">
-            <div className="text-xs text-[#475569]">
-              Hadiah penyelesaian: <strong className="text-[#176b4d]">+{activeModule.points} Eco Points</strong>
+            <div className="rounded-2xl border border-[#e2e8df] bg-white p-6">
+              <div className="text-[11px] font-extrabold tracking-wider text-[#176b4d] uppercase">
+                CEK PEMAHAMAN
+              </div>
+              <p className="mt-2 text-sm font-bold text-[#0f172a]">
+                {activeLesson.quizQuestion}
+              </p>
+
+              <div className="mt-3 space-y-2">
+                {activeLesson.quizOptions.map((opt, idx) => {
+                  const selected = chosenAnswer === idx
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setChosenAnswer(idx)}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                        selected
+                          ? 'border-[#176b4d] bg-[#eef7f2] text-[#0f172a]'
+                          : 'border-[#e2e8df] bg-[#fafcf9] text-[#334155] hover:border-[#176b4d]/40'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-3 rounded-xl border border-[#cbe2d6] bg-[#f4fbf7] px-3.5 py-2.5 text-xs font-semibold text-[#176b4d]">
+                {activeLesson.answerNote}
+              </div>
+
+              {feedback && (
+                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                  {feedback}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleComplete(activeLesson)}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#176b4d] px-4 py-3 text-xs font-extrabold text-white transition hover:bg-[#12563e] disabled:opacity-60"
+              >
+                <span>
+                  {submitting
+                    ? 'Menyimpan...'
+                    : alreadyDone
+                      ? 'Selesai ✓'
+                      : 'Tandai Selesai ✓'}
+                </span>
+              </button>
+
+              <p className="mt-2.5 text-center text-[11px] text-[#64748b]">
+                Tampilan akun setelah masuk contoh materi dan umpan balik.
+              </p>
             </div>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleCompleteLesson(activeModule)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#176b4d] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#12563e] disabled:opacity-60"
-            >
-              <span>
-                {submitting
-                  ? 'Menyimpan...'
-                  : completedSlugs.has(activeModule.slug)
-                    ? 'Sudah Selesai ✓'
-                    : 'Tandai Selesai ✓'}
-              </span>
-            </button>
           </div>
         </div>
       </div>
@@ -420,24 +520,35 @@ export function LearningView({ user, events, onNavigate, onRefreshActivity }: Le
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-      <div className="text-xs font-bold uppercase tracking-wider text-[#176b4d]">
+    <div className="mx-auto max-w-6xl px-4 pt-7 sm:px-6">
+      <div className="text-[11px] font-extrabold tracking-wider text-[#176b4d] uppercase">
         PUSAT PEMBELAJARAN
       </div>
-      <h1 className="mt-1 text-3xl font-extrabold text-[#0f172a]">Belajar naik transportasi umum</h1>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#0f172a] sm:text-4xl">
+        Belajar naik transportasi umum
+      </h1>
       <p className="mt-1.5 text-sm text-[#475569]">
         Materi singkat untuk pelajar, mahasiswa, dan pekerja di Kota Medan.
       </p>
 
       {!user && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce6dd] bg-white px-5 py-3.5">
-          <span className="text-xs font-medium text-[#334155]">
-            Masuk untuk membuka materi, menyimpan progres, dan mengumpulkan Eco Points.
-          </span>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#d6e5dc] bg-white px-5 py-4">
+          <div className="flex items-center gap-3 text-xs font-semibold text-[#1e293b] sm:text-sm">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eef7f2] text-[#176b4d]">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="4" y="11" width="16" height="9" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+            </span>
+            <span>
+              Masuk untuk membuka materi, menyimpan progres, dan mengumpulkan Eco Points.
+            </span>
+          </div>
+
           <button
             type="button"
             onClick={() => onNavigate('login')}
-            className="rounded-lg bg-[#176b4d] px-4 py-2 text-xs font-bold text-white hover:bg-[#12563e]"
+            className="rounded-xl bg-[#176b4d] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#12563e]"
           >
             Masuk untuk belajar
           </button>
@@ -445,67 +556,90 @@ export function LearningView({ user, events, onNavigate, onRefreshActivity }: Le
       )}
 
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {MODULES.map((mod) => {
-          const done = completedSlugs.has(mod.slug)
+        {LESSONS.map((lesson) => {
+          const isDone = completedSlugs.has(lesson.slug)
           return (
             <div
-              key={mod.id}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#e2e8df] bg-white"
+              key={lesson.slug}
+              className="flex flex-col justify-between rounded-2xl border border-[#e2e8df] bg-white p-3.5"
             >
               <div>
                 <div
-                  className={`flex items-center justify-between px-4 py-3 text-xs font-bold ${HEADER_TINTS[mod.accent]}`}
+                  className={`flex items-center justify-between rounded-xl px-3.5 py-4 ${
+                    lesson.accent === 'mint' ? 'bg-[#e6f2ec]' : 'bg-[#f6efe0]'
+                  }`}
                 >
-                  <span className="font-mono text-[#176b4d]">{mod.code}</span>
-                  <span className="text-[#475569]">
-                    {mod.minutes} mnt · +{mod.points} poin
+                  <span className="text-xs font-extrabold text-[#176b4d]">{lesson.number}</span>
+                  <LessonGlyph icon={lesson.icon} />
+                  <span className="text-[11px] font-bold text-[#475569]">
+                    {lesson.duration} · +{lesson.points} poin
                   </span>
                 </div>
-                <div className="p-4">
-                  <h2 className="text-sm font-extrabold text-[#0f172a]">{mod.title}</h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{mod.summary}</p>
+
+                <div className="px-1 pt-4">
+                  <h2 className="text-base leading-snug font-extrabold text-[#0f172a]">
+                    {lesson.title}
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                    {lesson.shortDesc}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[#f1f5f2] px-4 py-3">
+              <div className="mt-5 flex items-center justify-between px-1 pb-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedSlug(mod.slug)
-                    setFeedback(null)
-                    setSelectedOption(0)
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#176b4d] hover:underline"
+                  onClick={() => openLesson(lesson.slug)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#d6dfd6] bg-white px-3.5 py-2 text-xs font-bold text-[#0f172a] transition hover:border-[#176b4d] hover:text-[#176b4d]"
                 >
-                  <span>Pelajari</span>
+                  <span>{isDone ? 'Ulangi materi' : 'Pelajari'}</span>
                   <span aria-hidden="true">→</span>
                 </button>
-                <span className="text-xs text-[#64748b]">{done ? '✓' : '🔒'}</span>
+
+                {!user ? (
+                  <span title="Masuk untuk membuka" className="text-[#94a3b8]">
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="4" y="11" width="16" height="9" rx="2" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                  </span>
+                ) : isDone ? (
+                  <span className="rounded-full bg-[#eef7f2] px-2.5 py-0.5 text-[10px] font-extrabold text-[#176b4d]">
+                    Selesai ✓
+                  </span>
+                ) : null}
               </div>
             </div>
           )
         })}
 
-        <div className="flex flex-col justify-between rounded-2xl bg-[#0f3d2e] p-5 text-white">
+        <div className="flex flex-col justify-between rounded-2xl bg-[#0f3d2e] p-6 text-white">
           <div>
-            <span className="inline-block rounded-md bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+            <span className="inline-block rounded-full bg-[#f5c84c] px-3 py-1 text-[10px] font-black tracking-wider text-[#0f291e] uppercase">
               ECO POINTS
             </span>
-            <h2 className="mt-3 text-lg font-extrabold">Belajar juga dapat poin.</h2>
-            <p className="mt-2 text-xs leading-relaxed text-emerald-100/90">
+            <h2 className="mt-4 text-2xl leading-tight font-extrabold">
+              Belajar juga dapat poin.
+            </h2>
+            <p className="mt-2.5 text-xs leading-relaxed text-emerald-100/85">
               Tuntaskan bacaan dan cek pemahaman untuk mendapatkan 30 poin per materi. Poin tampil di
               halaman pencapaian.
             </p>
           </div>
+
           <button
             type="button"
             onClick={() => onNavigate('achievements')}
-            className="mt-5 inline-flex w-fit items-center justify-center rounded-xl bg-[#f5c84c] px-4 py-2 text-xs font-extrabold text-[#0f291e] hover:bg-[#eab934]"
+            className="mt-6 w-fit rounded-xl bg-[#f5c84c] px-4 py-2.5 text-xs font-extrabold text-[#0f291e] transition hover:bg-[#eab934]"
           >
             Lihat pencapaian
           </button>
         </div>
       </div>
+
+      <p className="mt-6 text-xs text-[#64748b]">
+        Pilih satu materi untuk memulai. Kamu bisa belajar sesuai ritmemu.
+      </p>
     </div>
   )
 }
