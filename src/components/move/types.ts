@@ -12,44 +12,56 @@
   | 'register'
 
 export interface MoveUser {
-  id: string | number
+  id: string
   name?: string
-  email?: string
+  email: string
   points?: number
+}
+
+export interface ActivityEventItem {
+  id: string
+  type: 'lesson' | 'enroll' | 'calculation' | string
+  targetSlug?: string
+  title?: string
+  points?: number
+  createdAt?: string
+  meta?: Record<string, unknown>
 }
 
 export interface LessonStep {
   number: string
   title: string
-  body: string
+  description: string
 }
 
-export interface LearningModuleItem {
-  id: string
-  code: string
+export interface LearningLessonItem {
   slug: string
-  title: string
-  summary: string
-  minutes: number
+  number: string
+  duration: string
+  durationBanner: string
   points: number
-  accent: 'mint' | 'cream' | 'sage' | 'sand'
-  icon: 'bus' | 'pin' | 'book' | 'badge' | 'leaf'
+  title: string
+  shortDesc: string
+  heroSubtitle: string
+  accent: 'mint' | 'cream'
+  icon: 'bus' | 'pin' | 'book' | 'ribbon' | 'leaf'
   steps: LessonStep[]
-  question: string
-  answerHint: string
-  options?: string[]
-  correctIndex?: number
+  quizQuestion: string
+  quizOptions: string[]
+  correctIndex: number
+  answerNote: string
 }
 
-export interface StopPoint {
+export interface RouteStopItem {
   order: number
   name: string
-  code?: string
 }
+
+export type CorridorCode = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K11' | 'K12'
 
 export interface TransitRouteItem {
   id: string
-  code: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K11' | 'K12'
+  code: CorridorCode
   group: 'city' | 'regional'
   color: string
   title: string
@@ -58,8 +70,8 @@ export interface TransitRouteItem {
   outboundCount: number
   returnCount: number
   durationLabel: string
-  outboundStops: StopPoint[]
-  returnStops: StopPoint[]
+  outboundStops: RouteStopItem[]
+  returnStops: RouteStopItem[]
   sourceNote?: string
 }
 
@@ -78,27 +90,4 @@ export interface ChallengeItem {
   points: number
   accent: 'mint' | 'cream'
   icon: 'bike' | 'bus' | 'clock' | 'leaf'
-}
-
-export interface AchievementBadgeItem {
-  id: string
-  title: string
-  description: string
-  unlocked: boolean
-}
-
-export interface ChallengeHistoryItem {
-  id: string
-  title: string
-  dateLabel: string
-  pointsEarned: number
-}
-
-export interface ActivityEventItem {
-  id: string
-  type: 'lesson' | 'enroll' | 'journey'
-  targetSlug?: string
-  title?: string
-  points?: number
-  createdAt?: string
 }

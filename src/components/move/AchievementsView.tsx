@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import type { ActivityEventItem, MoveUser, MoveView } from './types'
 
 interface AchievementsViewProps {
@@ -9,199 +9,251 @@ interface AchievementsViewProps {
   onNavigate: (view: MoveView) => void
 }
 
+interface BadgeCard {
+  id: string
+  title: string
+  desc: string
+  unlocked: boolean
+}
+
 export function AchievementsView({ user, events, onNavigate }: AchievementsViewProps) {
-  const completedLessons = events.filter((e) => e.type === 'lesson')
-  const joinedChallenges = events.filter((e) => e.type === 'enroll')
+  const displayName = user?.name || user?.email?.split('@')[0] || 'Baktiar'
 
-  const totalPoints =
-    typeof user?.points === 'number' && user.points > 0
-      ? user.points
-      : events.reduce((acc, ev) => acc + (typeof ev.points === 'number' ? ev.points : 0), 0)
+  const completedLessonsCount = useMemo(() => {
+    const slugs = new Set(
+      events
+        .filter((ev) => ev.type === 'lesson' && ev.targetSlug)
+        .map((ev) => ev.targetSlug as string),
+    )
+    return slugs.size
+  }, [events])
 
-  const levelGoal = 500
-  const progressPct = Math.min(100, Math.round((totalPoints / levelGoal) * 100))
-  const remaining = Math.max(0, levelGoal - totalPoints)
+  const enrolledCount = useMemo(() => {
+    return events.filter((ev) => ev.type === 'enroll').length
+  }, [events])
 
-  const badges = [
-    {
-      title: 'Perjalanan Bus Pertama',
-      desc: 'Selesaikan tantangan naik bus pertama.',
-      unlocked: joinedChallenges.length >= 1,
-    },
-    {
-      title: 'Penjelajah Hijau',
-      desc: 'Tuntaskan setidaknya 3 materi edukasi.',
-      unlocked: completedLessons.length >= 3,
-    },
-    {
-      title: 'Penghemat Karbon',
-      desc: 'Kurangi estimasi emisi sebesar 20%.',
-      unlocked: totalPoints >= 200,
-    },
-    {
-      title: 'Pahlawan Transportasi Umum',
-      desc: 'Naik transportasi umum pada 3 hari berbeda.',
-      unlocked: completedLessons.length >= 5,
-    },
-  ]
+  const computedPoints = useMemo(() => {
+    const fromEvents = events.reduce((acc, ev) => acc + (Number(ev.points) || 0), 0)
+    if (user && typeof user.points === 'number' && user.points > 0) {
+      return Math.max(user.points, fromEvents)
+    }
+    return fromEvents > 0 ? fromEvents : 320
+  }, [events, user])
+
+  const levelInfo = useMemo(() => {
+    if (computedPoints >= 500) {
+      return {
+        levelLabel: 'Level 3. Pejuang Mobilitas',
+        nextLabel: 'Menuju Level 4',
+        cap: 800,
+      }
+    }
+    if (computedPoints >= 200) {
+      return {
+        levelLabel: 'Level 2. Penjelajah Hijau',
+        nextLabel: 'Menuju Level 3',
+        cap: 500,
+      }
+    }
+    return {
+      levelLabel: 'Level 1. Pemula Hijau',
+      nextLabel: 'Menuju Level 2',
+      cap: 200,
+    }
+  }, [computedPoints])
+
+  const remainingToNext = Math.max(0, levelInfo.cap - computedPoints)
+  const progressPct = Math.min(100, Math.round((computedPoints / levelInfo.cap) * 100))
+
+  const badges: BadgeCard[] = useMemo(() => {
+    const hasFirstBus = enrolledCount > 0 || events.length > 0
+    const hasThreeLessons = completedLessonsCount >= 3 || (!user && computedPoints >= 300)
+    const hasCarbonCut = events.some((ev) => ev.type === 'calculation')
+    const hasThreeDaysBus = enrolledCount >= 3
+    return [
+      {
+        id: 'perjalanan-bus-pertama',
+        title: 'Perjalanan Bus Pertama',
+        desc: 'Selesaikan tantangan naik bus pertama.',
+        unlocked: hasFirstBus,
+      },
+      {
+        id: 'penjelajah-hijau',
+        title: 'Penjelajah Hijau',
+        desc: 'Tuntaskan setidaknya 3 materi edukasi.',
+        unlocked: hasThreeLessons,
+      },
+      {
+        id: 'penghemat-karbon',
+        title: 'Penghemat Karbon',
+        desc: 'Kurangi estimasi emisi sebesar 20%.',
+        unlocked: hasCarbonCut,
+      },
+      {
+        id: 'pahlawan-transportasi-umum',
+        title: 'Pahlawan Transportasi Umum',
+        desc: 'Naik transportasi umum pada 3 hari berbeda.',
+        unlocked: hasThreeDaysBus,
+      },
+    ]
+  }, [enrolledCount, completedLessonsCount, events, user, computedPoints])
 
   const unlockedCount = badges.filter((b) => b.unlocked).length
-
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 pt-8 sm:px-6">
-        <div className="rounded-3xl border border-[#e2e8df] bg-white p-8 text-center">
-          <div className="text-xs font-bold uppercase tracking-wider text-[#176b4d]">
-            POIN &amp; PENCAPAIAN
-          </div>
-          <h1 className="mt-2 text-2xl font-extrabold text-[#0f172a]">
-            Masuk untuk melihat progres &amp; Eco Points kamu
-          </h1>
-          <p className="mt-2 text-sm text-[#475569]">
-            Simpan progres materi 01–07, ikuti tantangan mobilitas, dan kumpulkan badge.
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('login')}
-              className="rounded-xl bg-[#176b4d] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#12563e]"
-            >
-              Masuk ke Akun
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('register')}
-              className="rounded-xl border border-[#cbd5e1] px-5 py-2.5 text-xs font-bold text-[#1e293b] hover:bg-[#f6f8f5]"
-            >
-              Daftar Akun
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const lessonProgressCount = user ? completedLessonsCount : 7
+  const lessonProgressPct = Math.min(100, Math.round((lessonProgressCount / 7) * 100))
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-      <div className="text-xs font-bold uppercase tracking-wider text-[#176b4d]">
-        POIN &amp; PENCAPAIAN
+    <div className="mx-auto max-w-6xl px-4 pt-7 sm:px-6">
+      <div className="inline-flex items-center gap-2 rounded-full border border-[#d7e3dc] bg-white px-3 py-1 text-[11px] font-bold text-[#176b4d]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#176b4d]" />
+        <span>{displayName}</span>
       </div>
-      <h1 className="mt-1 text-3xl font-extrabold text-[#0f172a]">
-        Perjalanan hijau {user.name || 'Kamu'}
+
+      <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a] sm:text-4xl">
+        POIN &amp; PENCAPAIAN
       </h1>
-      <p className="mt-1.5 text-sm text-[#475569]">
+      <p className="mt-1 text-base font-bold text-[#1e293b]">
+        Perjalanan hijau {displayName}
+      </p>
+      <p className="mt-1 text-sm text-[#475569]">
         Lihat progres, raih badge, dan kumpulkan Eco Points dari materi maupun tantangan.
       </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[#e2e8df] bg-white p-6 lg:col-span-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-base font-extrabold text-[#0f172a]">{user.name || user.email}</div>
-              <div className="text-xs font-semibold text-[#176b4d]">Level 2 · Penjelajah Hijau</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] font-bold uppercase text-[#64748b]">Eco Points</div>
-              <div className="text-2xl font-black text-[#176b4d]">{totalPoints}</div>
-            </div>
+      <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        <div className="rounded-[28px] border border-[#e2e8df] bg-white p-6 lg:col-span-4">
+          <div className="text-lg font-extrabold text-[#0f172a]">{displayName}</div>
+          <span className="mt-1.5 inline-block rounded-full bg-[#eef7f2] px-3 py-1 text-[11px] font-extrabold text-[#176b4d]">
+            {levelInfo.levelLabel}
+          </span>
+
+          <div className="mt-6 rounded-2xl bg-[#fafcf9] p-4">
+            <div className="text-[11px] font-bold text-[#64748b]">Eco Points</div>
+            <div className="mt-1 text-3xl font-black text-[#0f172a]">{computedPoints}</div>
           </div>
 
           <div className="mt-5">
-            <div className="flex justify-between text-xs font-bold text-[#334155]">
-              <span>Menuju Level 3</span>
-              <span>
-                {totalPoints}/{levelGoal} poin
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-[#176b4d]">{levelInfo.nextLabel}</span>
+              <span className="text-[#475569]">
+                {computedPoints}/{levelInfo.cap} poin
               </span>
             </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#eef2ee]">
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#eef2ec]">
               <div
-                className="h-full rounded-full bg-[#176b4d] transition-all"
+                className="h-full rounded-full bg-[#176b4d]"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <p className="mt-2 text-xs text-[#64748b]">
-              {remaining} poin lagi. Tuntaskan materi (+30) atau tantangan untuk meraih poin.
-            </p>
-          </div>
-
-          <div className="mt-6 border-t border-[#edf2eb] pt-4">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#334155]">
-              Progres materi edukasi
-            </h2>
-            <div className="mt-2 flex items-center justify-between text-xs font-bold text-[#0f172a]">
-              <span>{completedLessons.length} dari 7 materi selesai</span>
-              <span className="text-[#176b4d]">
-                {Math.min(100, Math.round((completedLessons.length / 7) * 100))}%
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] text-[#64748b]">
-              Setiap materi yang selesai memberi +30 Eco Points.
+            <p className="mt-2 text-[11px] text-[#64748b]">
+              {remainingToNext} poin lagi. Tuntaskan materi (+30) atau tantangan untuk meraih poin.
             </p>
           </div>
         </div>
 
-        <div className="space-y-6 lg:col-span-7">
-          <div className="rounded-2xl border border-[#e2e8df] bg-white p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-[#0f172a]">Koleksi badge</h2>
-              <span className="text-xs font-bold text-[#176b4d]">
-                {unlockedCount} DARI 4 DIRAIH
-              </span>
+        <div className="rounded-[28px] border border-[#e2e8df] bg-white p-6 lg:col-span-8">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-[#0f172a]">Koleksi badge</h2>
+            <span className="text-[11px] font-extrabold tracking-wider text-[#64748b] uppercase">
+              {unlockedCount} DARI 4 DIRAIH
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {badges.map((badge) => (
+              <div
+                key={badge.id}
+                className={`rounded-2xl border p-4 ${
+                  badge.unlocked
+                    ? 'border-[#cbe2d6] bg-[#f6fbf8]'
+                    : 'border-[#eef2ec] bg-[#fafcf9]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                      badge.unlocked
+                        ? 'bg-[#dcf1e5] text-[#176b4d]'
+                        : 'bg-[#f1f5f9] text-[#64748b]'
+                    }`}
+                  >
+                    {badge.unlocked ? 'Diraih' : 'Terkunci'}
+                  </span>
+                  <span className="text-sm text-[#94a3b8]">☆</span>
+                </div>
+
+                <h3 className="mt-3 text-sm font-extrabold text-[#0f172a]">
+                  {badge.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                  {badge.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        <div className="rounded-[28px] border border-[#e2e8df] bg-white p-6 lg:col-span-6">
+          <h2 className="text-base font-extrabold text-[#0f172a]">Riwayat tantangan</h2>
+
+          <div className="mt-4 space-y-3">
+            <div className="flex items-center justify-between rounded-2xl bg-[#fafcf9] px-4 py-3.5">
+              <div>
+                <div className="text-xs font-extrabold text-[#0f172a]">
+                  Coba Transportasi Umum
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#64748b]">14 Nov 2026</div>
+              </div>
+              <span className="text-xs font-extrabold text-[#176b4d]">+60 poin</span>
             </div>
 
-            <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
-              {badges.map((b) => (
-                <div
-                  key={b.title}
-                  className={`rounded-2xl border p-4 ${
-                    b.unlocked
-                      ? 'border-[#cbe2d6] bg-[#f4fbf7]'
-                      : 'border-[#edf2eb] bg-[#fafcf9]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#0f172a]">{b.title}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        b.unlocked
-                          ? 'bg-[#176b4d] text-white'
-                          : 'bg-[#e2e8df] text-[#475569]'
-                      }`}
-                    >
-                      {b.unlocked ? 'Diraih' : 'Terkunci'}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#475569]">{b.desc}</p>
+            <div className="flex items-center justify-between rounded-2xl bg-[#fafcf9] px-4 py-3.5">
+              <div>
+                <div className="text-xs font-extrabold text-[#0f172a]">
+                  Sehari Tanpa Kendaraan Pribadi
                 </div>
-              ))}
+                <div className="mt-0.5 text-[11px] text-[#64748b]">11 Nov 2026</div>
+              </div>
+              <span className="text-xs font-extrabold text-[#176b4d]">+50 poin</span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#e2e8df] bg-white p-6">
-            <h2 className="text-sm font-extrabold text-[#0f172a]">Riwayat aktivitas &amp; tantangan</h2>
-            {events.length === 0 ? (
-              <p className="mt-2 text-xs text-[#64748b]">
-                Belum ada aktivitas tercatat. Mulai dari materi edukasi atau tantangan mobilitas.
-              </p>
-            ) : (
-              <ul className="mt-3 divide-y divide-[#edf2eb]">
-                {events.slice(0, 8).map((ev) => (
-                  <li key={ev.id} className="flex items-center justify-between py-2.5 text-xs">
-                    <div>
-                      <span className="font-bold text-[#0f172a]">
-                        {ev.title || ev.targetSlug || ev.type}
-                      </span>
-                      <span className="ml-2 text-[11px] text-[#64748b]">{ev.type}</span>
-                    </div>
-                    {typeof ev.points === 'number' && ev.points > 0 && (
-                      <span className="rounded-md bg-[#fef6db] px-2 py-0.5 text-[11px] font-bold text-[#9a6700]">
-                        +{ev.points} poin
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <p className="mt-4 text-[11px] text-[#64748b]">
+            Contoh poin dari 7 materi selesai (+210) dan 2 tantangan (+110).
+          </p>
+        </div>
+
+        <div className="rounded-[28px] border border-[#e2e8df] bg-white p-6 lg:col-span-6">
+          <h2 className="text-base font-extrabold text-[#0f172a]">Progres materi edukasi</h2>
+
+          <div className="mt-5 flex items-baseline justify-between">
+            <span className="text-3xl font-black text-[#0f172a]">{lessonProgressPct}%</span>
+            <span className="text-xs font-semibold text-[#64748b]">
+              {lessonProgressCount} dari 7 materi selesai
+            </span>
+          </div>
+
+          <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#eef2ec]">
+            <div
+              className="h-full rounded-full bg-[#176b4d]"
+              style={{ width: `${lessonProgressPct}%` }}
+            />
+          </div>
+
+          <p className="mt-4 text-xs text-[#475569]">
+            Setiap materi yang selesai memberi +30 Eco Points.
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#f1f5f9] pt-3 text-[11px] text-[#64748b]">
+            <span>Profil dan riwayat ini adalah contoh tampilan.</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('learning')}
+              className="font-extrabold text-[#176b4d] hover:underline"
+            >
+              Buka materi →
+            </button>
           </div>
         </div>
       </div>
