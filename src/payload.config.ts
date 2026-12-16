@@ -30,6 +30,11 @@ export default buildConfig({
 
   serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL || 'http://localhost:3000',
 
+  // Memindahkan dashboard Payload CMS ke /cms
+  routes: {
+    admin: '/cms',
+  },
+
   db: sqliteAdapter({
     client: {
       url: process.env.DATABASE_URL || 'file:./movemedan.db',

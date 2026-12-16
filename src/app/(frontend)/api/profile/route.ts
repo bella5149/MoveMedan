@@ -1,8 +1,48 @@
 import { hasAllowedHeaders, json, validateName } from '@/lib/api-helpers'
-import { appAuth } from '@/lib/app-auth'
-import { getPayloadClient } from '@/lib/payload'
+import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
+
+// Mengambil profil pengguna yang sedang login melalui Supabase Auth.
+export async function GET() {
+  try {
+    const supabase = await createClient()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return json({ error: 'Sesi login tidak ditemukan. Silakan masuk kembali.' }, 401)
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, role')
+      .eq('id', user.id)
+      .maybeSingle()
+
+    if (profileError) {
+      return json({ error: 'Gagal mengambil informasi profil.' }, 500)
+    }
+
+    return json({
+      user: {
+        id: user.id,
+        name:
+          profile?.full_name ||
+          user.user_metadata?.full_name ||
+          user.email?.split('@')[0] ||
+          'Pengguna',
+        email: profile?.email || user.email || '',
+        role: profile?.role || 'user',
+        createdAt: user.created_at || null,
+      },
+    })
+  } catch {
+    return json({ error: 'Tidak dapat memuat profil. Silakan coba lagi.' }, 500)
+  }
+}
 
 export async function PATCH(request: Request) {
   if (!hasAllowedHeaders(request)) {
@@ -10,14 +50,17 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const user = await appAuth.currentUser()
-    if (!user) {
-      return json({ error: 'Silakan masuk terlebih dahulu.' }, 401)
+    const supabase = await createClient()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return json({ error: 'Sesi login tidak ditemukan. Silakan masuk kembali.' }, 401)
     }
 
     const body = await request.json()
-    const payload = await getPayloadClient()
-
     const hasPasswordFields =
       body?.action === 'password' ||
       typeof body?.currentPassword === 'string' ||
@@ -26,7 +69,8 @@ export async function PATCH(request: Request) {
     if (hasPasswordFields) {
       const currentPassword =
         typeof body?.currentPassword === 'string' ? body.currentPassword : ''
-      const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : ''
+      const newPassword =
+        typeof body?.newPassword === 'string' ? body.newPassword : ''
 
       if (!currentPassword) {
         return json({ error: 'Kata sandi lama wajib diisi.' }, 400)
@@ -36,36 +80,30 @@ export async function PATCH(request: Request) {
         return json({ error: 'Kata sandi baru harus 8-128 karakter.' }, 400)
       }
 
-      const userEmail = typeof user.email === 'string' ? user.email : ''
-      if (!userEmail) {
+      const email = user.email
+      if (!email) {
         return json({ error: 'Akun tidak memiliki email valid.' }, 400)
       }
 
-      try {
-        await payload.login({
-          collection: 'users',
-          overrideAccess: false,
-          data: {
-            email: userEmail,
-            password: currentPassword,
-          },
-        })
-      } catch {
+      // Verifikasi kata sandi lama dengan Supabase Auth.
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      })
+
+      if (verifyError) {
         return json({ error: 'Kata sandi lama tidak sesuai.' }, 400)
       }
 
-      await payload.update({
-        collection: 'users',
-        id: user.id,
-        overrideAccess: false,
-        user,
-        data: {
-          password: newPassword,
-        },
+      const { error: passwordError } = await supabase.auth.updateUser({
+        password: newPassword,
       })
 
-      await appAuth.logout()
-      return json({ ok: true, loggedOut: true })
+      if (passwordError) {
+        return json({ error: 'Kata sandi baru gagal diperbarui. Silakan coba lagi.' }, 400)
+      }
+
+      return json({ ok: true, message: 'Kata sandi berhasil diperbarui.' })
     }
 
     const nameCheck = validateName(body?.name)
@@ -73,24 +111,37 @@ export async function PATCH(request: Request) {
       return json({ error: nameCheck.error }, 400)
     }
 
-    const updated = await payload.update({
-      collection: 'users',
-      id: user.id,
-      overrideAccess: false,
-      user,
-      data: {
-        name: nameCheck.name,
-      },
+    const { data: updatedProfile, error: updateError } = await supabase
+      .from('profiles')
+      .update({ full_name: nameCheck.name })
+      .eq('id', user.id)
+      .select('id, full_name, email, role')
+      .single()
+
+    if (updateError || !updatedProfile) {
+      return json(
+        { error: 'Nama profil gagal diperbarui. Periksa izin akses tabel profiles.' },
+        400,
+      )
+    }
+
+    const { error: metadataError } = await supabase.auth.updateUser({
+      data: { full_name: nameCheck.name, name: nameCheck.name },
     })
+
+    if (metadataError) {
+      return json({ error: 'Nama profil tersimpan, tetapi metadata akun gagal diperbarui.' }, 400)
+    }
 
     return json({
       ok: true,
       user: {
-        id: updated.id,
-        name: updated.name,
+        id: updatedProfile.id,
+        name: updatedProfile.full_name,
+        email: updatedProfile.email || user.email || '',
       },
     })
   } catch {
-    return json({ error: 'Tidak dapat memperbarui profil. Silakan coba lagi.' }, 400)
+    return json({ error: 'Tidak dapat memperbarui profil. Silakan coba lagi.' }, 500)
   }
 }
