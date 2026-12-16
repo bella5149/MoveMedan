@@ -28,18 +28,23 @@ export default async function VerificationPage() {
 
   if (authError || !authData.user) redirect('/')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', authData.user.id)
-    .single()
+  const [profileRes, submissionsRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', authData.user.id)
+      .single(),
+    supabase
+      .from('challenge_submissions')
+      .select('*')
+      .order('created_at', { ascending: false }),
+  ])
 
+  const profile = profileRes.data
   if (profile?.role !== 'admin') redirect('/')
 
-  const { data: submissions, error } = await supabase
-    .from('challenge_submissions')
-    .select('*')
-    .order('created_at', { ascending: false })
+  const submissions = submissionsRes.data
+  const error = submissionsRes.error
 
   const rows = (submissions ?? []) as Submission[]
 

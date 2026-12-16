@@ -175,12 +175,22 @@ export async function POST(request: Request) {
           }
 
           return json(
-            { error: 'Registrasi gagal. Periksa data dan coba lagi.' },
+            { error: error.message || 'Registrasi gagal. Periksa data dan coba lagi.' },
             400,
           )
         }
 
-        if (data.session) {
+        let activeSession = data.session
+
+        if (!activeSession) {
+          const { data: signInData } = await supabase.auth.signInWithPassword({
+            email: creds.email,
+            password: creds.password,
+          })
+          activeSession = signInData.session ?? null
+        }
+
+        if (activeSession) {
           return json({
             ok: true,
             role: 'user',
@@ -196,16 +206,39 @@ export async function POST(request: Request) {
         })
       }
 
+      const loginAs = body.loginAs === 'admin' ? 'admin' : 'user'
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email: creds.email,
         password: creds.password,
       })
 
       if (error || !data.user) {
+        const msg = (error?.message || '').toLowerCase()
+        if (msg.includes('email not confirmed') || msg.includes('not verified')) {
+          return json(
+            {
+              error: 'Verifikasi email dulu. Cek kotak masuk kamu untuk tautan verifikasi.',
+            },
+            403,
+          )
+        }
+
+        if (msg.includes('rate limit') || msg.includes('too many')) {
+          return json(
+            {
+              error: 'Terlalu banyak percobaan masuk. Tunggu beberapa saat lalu coba lagi.',
+            },
+            429,
+          )
+        }
+
         return json(
           {
             error:
-              'Email atau kata sandi salah, atau email kamu belum diverifikasi.',
+              msg.includes('invalid login credentials') || !error?.message
+                ? 'Email atau kata sandi salah.'
+                : error.message,
           },
           401,
         )
@@ -229,10 +262,22 @@ export async function POST(request: Request) {
 
       const role = profile?.role === 'admin' ? 'admin' : 'user'
 
+      if (loginAs === 'admin' && role !== 'admin') {
+        await supabase.auth.signOut()
+
+        return json(
+          {
+            error:
+              'Akun ini tidak memiliki hak akses Administrator. Pilih "Sebagai Pengguna" untuk masuk.',
+          },
+          403,
+        )
+      }
+
       return json({
         ok: true,
         role,
-        redirectTo: role === 'admin' ? '/admin' : '/',
+        redirectTo: loginAs === 'admin' ? '/admin' : '/',
       })
     }
 

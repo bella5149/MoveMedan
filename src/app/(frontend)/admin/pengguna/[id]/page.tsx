@@ -32,12 +32,20 @@ export default async function UserDetailPage({ params }: Props) {
     return <AccessDenied message="Silakan login terlebih dahulu." />
   }
 
-  const { data: adminProfile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', admin.id)
-    .maybeSingle()
+  const [adminProfileRes, targetProfileRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', admin.id)
+      .maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, role, level, eco_points, created_at')
+      .eq('id', id)
+      .maybeSingle(),
+  ])
 
+  const adminProfile = adminProfileRes.data
   if (adminProfile?.role !== 'admin') {
     return (
       <AccessDenied message="Halaman ini hanya dapat diakses administrator." />
@@ -45,11 +53,8 @@ export default async function UserDetailPage({ params }: Props) {
   }
 
   // Mengambil profil pengguna
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, full_name, email, role, level, eco_points, created_at')
-    .eq('id', id)
-    .maybeSingle()
+  const profile = targetProfileRes.data
+  const profileError = targetProfileRes.error
 
   if (profileError) {
     return (

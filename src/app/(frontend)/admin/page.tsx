@@ -1,4 +1,5 @@
 
+import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import AdminCharts from './AdminCharts'
@@ -54,15 +55,30 @@ export default async function AdminPage() {
     )
   }
 
-  // MEMERIKSA ROLE ADMINISTRATOR
-  const {
-    data: profile,
-    error: profileError,
-  } = await supabase
-    .from('profiles')
-    .select('id, full_name, email, role')
-    .eq('id', user.id)
-    .maybeSingle()
+  // FASE 1: PROFIL ADMIN & STATISTIK UTAMA SECARA PARALEL
+  const [
+    profileRes,
+    usersResult,
+    journeysResult,
+    pendingResult,
+    approvedResult,
+    rejectedResult,
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, role')
+      .eq('id', user.id)
+      .maybeSingle(),
+
+    supabase.from('profiles').select('id', { count: 'exact', head: true }),
+    supabase.from('challenge_journeys').select('id', { count: 'exact', head: true }),
+    supabase.from('challenge_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('challenge_submissions').select('id', { count: 'exact', head: true }).eq('status', 'approved'),
+    supabase.from('challenge_submissions').select('id', { count: 'exact', head: true }).eq('status', 'rejected'),
+  ])
+
+  const profile = profileRes.data
+  const profileError = profileRes.error
 
   if (profileError || !profile) {
     return (
@@ -82,178 +98,51 @@ export default async function AdminPage() {
     )
   }
 
-  // MENGAMBIL STATISTIK PLATFORM
-  const [
-    usersResult,
-    journeysResult,
-    pendingResult,
-    approvedResult,
-    rejectedResult,
-  ] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('id', { count: 'exact', head: true }),
-
-    supabase
-      .from('challenge_journeys')
-      .select('id', { count: 'exact', head: true }),
-
-    supabase
-      .from('challenge_submissions')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending'),
-
-    supabase
-      .from('challenge_submissions')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'approved'),
-
-    supabase
-      .from('challenge_submissions')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'rejected'),
-  ])
-
-  // MENGAMBIL LIMA PENGAJUAN TERBARU
-  const {
-    data: recentSubmissions,
-    error: recentError,
-  } = await supabase
-    .from('challenge_submissions')
-    .select('id, user_id, challenge_id, status, created_at')
-    .order('created_at', { ascending: false })
-    .limit(5)
-
-  // MENGAMBIL DATA PERJALANAN TUJUH HARI TERAKHIR
-  const jakartaToday = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date())
-
-  const todayDate = new Date(`${jakartaToday}T00:00:00.000Z`)
-  const chartDates = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(todayDate)
-    date.setUTCDate(todayDate.getUTCDate() - (6 - index))
-    return date.toISOString().slice(0, 10)
-  })
-  const chartStartDate = chartDates[0]
-
-  const {
-    data: journeyActivity,
-    error: journeyActivityError,
-  } = await supabase
-    .from('challenge_journeys')
-    .select('id, journey_date')
-    .gte('journey_date', chartStartDate)
-    .lte('journey_date', jakartaToday)
-
-  // MENGUMPULKAN ID PENGGUNA DAN TANTANGAN
-  const userIds = [
-    ...new Set((recentSubmissions || []).map((item) => item.user_id)),
-  ]
-
-  const challengeIds = [
-    ...new Set((recentSubmissions || []).map((item) => item.challenge_id)),
-  ]
-
-  // MENGAMBIL NAMA PENGGUNA DAN TANTANGAN
-  const [recentProfilesResult, recentChallengesResult] = await Promise.all([
-    userIds.length > 0
-      ? supabase
-          .from('profiles')
-          .select('id, full_name, email')
-          .in('id', userIds)
-      : Promise.resolve({ data: [], error: null }),
-
-    challengeIds.length > 0
-      ? supabase
-          .from('challenges')
-          .select('id, title')
-          .in('id', challengeIds)
-      : Promise.resolve({ data: [], error: null }),
-  ])
-
-  // MEMBUAT PEMETAAN ID KE NAMA
-  const profileMap = new Map(
-    (recentProfilesResult.data || []).map((item) => [item.id, item])
-  )
-
-  const challengeMap = new Map(
-    (recentChallengesResult.data || []).map((item) => [item.id, item])
-  )
-
-  // MENGUMPULKAN ERROR DATABASE
   const errors = [
     usersResult.error,
     journeysResult.error,
     pendingResult.error,
     approvedResult.error,
     rejectedResult.error,
-    recentError,
-    journeyActivityError,
-    recentProfilesResult.error,
-    recentChallengesResult.error,
   ].filter(Boolean)
 
-  // DATA STATISTIK
   const statistics = [
     {
       label: 'Total Pengguna',
       value: usersResult.count,
-      icon: '♙',
+      icon: '?',
       description: 'Seluruh akun terdaftar',
       href: '/admin/pengguna',
     },
     {
       label: 'Total Perjalanan',
       value: journeysResult.count,
-      icon: '↗',
+      icon: '?',
       description: 'Perjalanan yang tercatat',
       href: '/admin/verifikasi',
     },
     {
       label: 'Menunggu Verifikasi',
       value: pendingResult.count,
-      icon: '◷',
+      icon: '?',
       description: 'Pengajuan menunggu pemeriksaan',
       href: '/admin/verifikasi',
     },
     {
       label: 'Pengajuan Disetujui',
       value: approvedResult.count,
-      icon: '✓',
+      icon: '?',
       description: 'Perjalanan berhasil diverifikasi',
       href: '/admin/verifikasi',
     },
     {
       label: 'Pengajuan Ditolak',
       value: rejectedResult.count,
-      icon: '×',
+      icon: '?',
       description: 'Pengajuan tidak disetujui',
       href: '/admin/verifikasi',
     },
   ]
-
-  const activityByDate = new Map<string, number>()
-  for (const date of chartDates) activityByDate.set(date, 0)
-  for (const journey of journeyActivity || []) {
-    const date = String(journey.journey_date)
-    if (activityByDate.has(date)) {
-      activityByDate.set(date, (activityByDate.get(date) || 0) + 1)
-    }
-  }
-
-  const dailyChartData = chartDates.map((date) => ({
-    date,
-    label: new Date(`${date}T00:00:00.000Z`).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }),
-    total: activityByDate.get(date) || 0,
-  }))
 
   const statusChartData = [
     { label: 'Menunggu', value: pendingResult.count || 0, color: '#d97706' },
@@ -358,20 +247,7 @@ export default async function AdminPage() {
                 Kota Medan melalui dashboard administrasi MoveMedan.
               </p>
             </div>
-
-            {/* ERROR MESSAGE */}
-            {errors.length > 0 && (
-              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                Sebagian data dashboard gagal dimuat:
-                <ul className="mt-2 list-disc pl-5">
-                  {errors.map((error, index) => (
-                    <li key={index}>{error?.message}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* STATISTIK PLATFORM */}
+{/* STATISTIK PLATFORM */}
             <section>
               <div className="mb-4">
                 <h3 className="text-lg font-bold">
@@ -416,224 +292,17 @@ export default async function AdminPage() {
               </div>
             </section>
 
-            {/* GRAFIK AKTIVITAS */}
-            <section className="mt-8">
-              <div className="mb-4">
-                <h3 className="text-lg font-bold">Analisis Aktivitas</h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  Ringkasan perjalanan harian dan status pengajuan berdasarkan data Supabase.
-                </p>
-              </div>
-              <AdminCharts
-                dailyData={dailyChartData}
-                statusData={statusChartData}
-              />
-            </section>
-
-            {/* PENGELOLAAN PLATFORM */}
-            <section className="mt-8">
-              <h3 className="mb-4 text-lg font-bold">
-                Pengelolaan Platform
-              </h3>
-
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-
-                <Link
-                  href="/admin/verifikasi"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">✓</span>
-                  <h4 className="mt-4 font-bold">
-                    Verifikasi Perjalanan
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Periksa foto, lokasi GPS, dan QR Code dari pengajuan
-                    perjalanan pengguna.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Buka Verifikasi →
-                  </p>
-                </Link>
-
-                <Link
-                  href="/admin/qr-halte"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">▧</span>
-                  <h4 className="mt-4 font-bold">
-                    Manajemen QR Halte
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Buat dan kelola QR Code untuk validasi perjalanan
-                    di halte.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Buka QR Halte →
-                  </p>
-                </Link>
-
-                <Link
-                  href="/admin/halte"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">▣</span>
-                  <h4 className="mt-4 font-bold">
-                    Manajemen Halte
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Tambah, edit, dan hapus data halte serta atur koridor dan urutannya.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Kelola Halte →
-                  </p>
-                </Link>
-
-                <Link
-                  href="/admin/rute"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">⇄</span>
-                  <h4 className="mt-4 font-bold">
-                    Manajemen Rute
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Kelola kode, nama koridor, titik asal, tujuan, durasi, dan status rute.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Kelola Rute →
-                  </p>
-                </Link>
-
-                <Link
-                  href="/admin/pengguna"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">♙</span>
-                  <h4 className="mt-4 font-bold">
-                    Manajemen Pengguna
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Lihat profil, level, Eco Points, dan riwayat aktivitas
-                    setiap pengguna.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Buka Pengguna →
-                  </p>
-                </Link>
-
-                <Link
-                  href="/admin/modul"
-                  className="rounded-2xl border border-[#e2e8dc] bg-white p-6 transition hover:shadow-md"
-                >
-                  <span className="text-2xl text-[#176b4d]">▤</span>
-                  <h4 className="mt-4 font-bold">
-                    Modul Pembelajaran
-                  </h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Tambah, edit, publikasikan, dan kelola materi edukasi
-                    mobilitas berkelanjutan.
-                  </p>
-                  <p className="mt-4 text-sm font-semibold text-[#176b4d]">
-                    Kelola Modul →
-                  </p>
-                </Link>
-
-              </div>
-            </section>
-
-            {/* AKTIVITAS TERBARU */}
-            <section className="mt-8 rounded-2xl border border-[#e2e8dc] bg-white p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold">
-                    Aktivitas Terbaru
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Lima pengajuan perjalanan terbaru dari pengguna.
-                  </p>
-                </div>
-
-                <Link
-                  href="/admin/verifikasi"
-                  className="rounded-xl bg-[#176b4d] px-4 py-2.5 text-sm font-semibold text-white"
-                >
-                  Lihat Semua →
-                </Link>
-              </div>
-
-              <div className="mt-6">
-                {!recentSubmissions || recentSubmissions.length === 0 ? (
-                  <div className="rounded-xl bg-[#f5f8f5] p-8 text-center">
-                    <p className="font-semibold text-[#193e30]">
-                      Belum ada aktivitas perjalanan
-                    </p>
-                    <p className="mt-2 text-sm text-slate-500">
-                      Pengajuan perjalanan pengguna akan muncul di sini.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#e2e8dc]">
-                    {recentSubmissions.map((item) => {
-                      const recentProfile = profileMap.get(item.user_id)
-                      const challenge = challengeMap.get(item.challenge_id)
-
-                      // MENGAMBIL LABEL STATUS DENGAN TIPE YANG AMAN
-                      const currentStatus: SubmissionStatus =
-                        statusMap[String(item.status)] || {
-                          label: String(item.status),
-                          className: 'bg-slate-100 text-slate-600',
-                        }
-
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-semibold text-[#193e30]">
-                              {recentProfile?.full_name ||
-                                recentProfile?.email ||
-                                'Pengguna'}
-                            </p>
-
-                            <p className="mt-1 text-sm text-slate-600">
-                              {challenge?.title ||
-                                'Tantangan tidak ditemukan'}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-400">
-                              {new Date(item.created_at).toLocaleString(
-                                'id-ID',
-                                {
-                                  dateStyle: 'long',
-                                  timeStyle: 'short',
-                                  timeZone: 'Asia/Jakarta',
-                                }
-                              )}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${currentStatus.className}`}
-                            >
-                              {currentStatus.label}
-                            </span>
-
-                            <Link
-                              href="/admin/verifikasi"
-                              className="text-sm font-semibold text-[#176b4d] hover:underline"
-                            >
-                              Periksa →
-                            </Link>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            </section>
+            {/* GRAFIK & AKTIVITAS TERBARU (STREAMING) */}
+            <Suspense
+              fallback={
+                <section className="mt-8 space-y-6">
+                  <div className="h-64 animate-pulse rounded-2xl border border-[#e2e8dc] bg-white p-6" />
+                  <div className="h-56 animate-pulse rounded-2xl border border-[#e2e8dc] bg-white p-6" />
+                </section>
+              }
+            >
+              <DashboardActivitySections statusChartData={statusChartData} />
+            </Suspense>
 
             {/* FOOTER */}
             <div className="mt-10 border-t border-[#e2e8dc] pt-5">
@@ -647,6 +316,204 @@ export default async function AdminPage() {
         </main>
       </div>
     </div>
+  )
+}
+
+async function DashboardActivitySections({
+  statusChartData,
+}: {
+  statusChartData: { label: string; value: number; color: string }[]
+}) {
+  const supabase = await createClient()
+
+  const jakartaToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+
+  const todayDate = new Date(`${jakartaToday}T00:00:00.000Z`)
+  const chartDates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(todayDate)
+    date.setUTCDate(todayDate.getUTCDate() - (6 - index))
+    return date.toISOString().slice(0, 10)
+  })
+  const chartStartDate = chartDates[0]
+
+  const [recentSubmissionsRes, journeyActivityRes] = await Promise.all([
+    supabase
+      .from('challenge_submissions')
+      .select('id, user_id, challenge_id, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(5),
+
+    supabase
+      .from('challenge_journeys')
+      .select('id, journey_date')
+      .gte('journey_date', chartStartDate)
+      .lte('journey_date', jakartaToday),
+  ])
+
+  const recentSubmissions = recentSubmissionsRes.data
+  const journeyActivity = journeyActivityRes.data
+
+  const userIds = [
+    ...new Set((recentSubmissions || []).map((item) => item.user_id)),
+  ]
+  const challengeIds = [
+    ...new Set((recentSubmissions || []).map((item) => item.challenge_id)),
+  ]
+
+  const [recentProfilesResult, recentChallengesResult] = await Promise.all([
+    userIds.length > 0
+      ? supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', userIds)
+      : Promise.resolve({ data: [], error: null }),
+
+    challengeIds.length > 0
+      ? supabase
+          .from('challenges')
+          .select('id, title')
+          .in('id', challengeIds)
+      : Promise.resolve({ data: [], error: null }),
+  ])
+
+  const profileMap = new Map(
+    (recentProfilesResult.data || []).map((item) => [item.id, item])
+  )
+  const challengeMap = new Map(
+    (recentChallengesResult.data || []).map((item) => [item.id, item])
+  )
+
+  const activityByDate = new Map<string, number>()
+  for (const date of chartDates) activityByDate.set(date, 0)
+  for (const journey of journeyActivity || []) {
+    const date = String(journey.journey_date)
+    if (activityByDate.has(date)) {
+      activityByDate.set(date, (activityByDate.get(date) || 0) + 1)
+    }
+  }
+
+  const dailyChartData = chartDates.map((date) => ({
+    date,
+    label: new Date(`${date}T00:00:00.000Z`).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }),
+    total: activityByDate.get(date) || 0,
+  }))
+
+  return (
+    <>
+      <section className="mt-8">
+        <div className="mb-4">
+          <h3 className="text-lg font-bold">Analisis Aktivitas</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Ringkasan perjalanan harian dan status pengajuan berdasarkan data Supabase.
+          </p>
+        </div>
+        <AdminCharts
+          dailyData={dailyChartData}
+          statusData={statusChartData}
+        />
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-[#e2e8dc] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold">
+              Aktivitas Terbaru
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Lima pengajuan perjalanan terbaru dari pengguna.
+            </p>
+          </div>
+
+          <Link
+            href="/admin/verifikasi"
+            className="rounded-xl bg-[#176b4d] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Lihat Semua ?
+          </Link>
+        </div>
+
+        <div className="mt-6">
+          {!recentSubmissions || recentSubmissions.length === 0 ? (
+            <div className="rounded-xl bg-[#f5f8f5] p-8 text-center">
+              <p className="font-semibold text-[#193e30]">
+                Belum ada aktivitas perjalanan
+              </p>
+              <p className="mt-2 text-sm text-slate-500">
+                Pengajuan perjalanan pengguna akan muncul di sini.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#e2e8dc]">
+              {recentSubmissions.map((item) => {
+                const recentProfile = profileMap.get(item.user_id)
+                const challenge = challengeMap.get(item.challenge_id)
+
+                const currentStatus: SubmissionStatus =
+                  statusMap[String(item.status)] || {
+                    label: String(item.status),
+                    className: 'bg-slate-100 text-slate-600',
+                  }
+
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#193e30]">
+                        {recentProfile?.full_name ||
+                          recentProfile?.email ||
+                          'Pengguna'}
+                      </p>
+
+                      <p className="mt-1 text-sm text-slate-600">
+                        {challenge?.title ||
+                          'Tantangan tidak ditemukan'}
+                      </p>
+
+                      <p className="mt-1 text-xs text-slate-400">
+                        {new Date(item.created_at).toLocaleString(
+                          'id-ID',
+                          {
+                            dateStyle: 'long',
+                            timeStyle: 'short',
+                            timeZone: 'Asia/Jakarta',
+                          }
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${currentStatus.className}`}
+                      >
+                        {currentStatus.label}
+                      </span>
+
+                      <Link
+                        href="/admin/verifikasi"
+                        className="text-sm font-semibold text-[#176b4d] hover:underline"
+                      >
+                        Periksa ?
+                      </Link>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    </>
   )
 }
 

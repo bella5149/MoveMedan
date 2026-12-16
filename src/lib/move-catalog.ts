@@ -1,5 +1,4 @@
 
-import { getPayloadClient } from './payload'
 import { createClient } from '@/lib/supabase/server'
 
 // Fallback materi jika Supabase tidak dapat diakses.
@@ -209,6 +208,8 @@ export async function getMoveCatalog() {
   const [
     { data: moduleRows, error: moduleError },
     { data: challengeRows, error: challengeError },
+    { data: routeRows, error: routeError },
+    { data: stopRows, error: stopError },
   ] = await Promise.all([
     supabase
       .from('learning_modules')
@@ -222,6 +223,17 @@ export async function getMoveCatalog() {
       .eq('is_active', true)
       .not('slug', 'is', null)
       .order('created_at', { ascending: true }),
+
+    supabase
+      .from('routes')
+      .select('id, route_code, route_name, origin, destination, description, estimated_duration, is_active, created_at')
+      .eq('is_active', true)
+      .order('route_code', { ascending: true }),
+
+    supabase
+      .from('bus_stops')
+      .select('id, route_id, stop_name, address, stop_order')
+      .order('stop_order', { ascending: true }),
   ])
 
   const modules =
@@ -263,34 +275,43 @@ export async function getMoveCatalog() {
         })
       : FALLBACK_CHALLENGES
 
-  let routes = FALLBACK_ROUTES
-  let stops = FALLBACK_STOPS
-
-  try {
-    const payload = await getPayloadClient()
-
-    const [routeResult, stopResult] = await Promise.all([
-      payload.find({
-        collection: 'transit-routes',
-        overrideAccess: false,
-        limit: 100,
-        depth: 1,
-        sort: 'code',
-      }),
-
-      payload.find({
-        collection: 'transit-stops',
-        overrideAccess: false,
-        limit: 100,
-        sort: 'title',
-      }),
-    ])
-
-    if (routeResult.docs.length) routes = routeResult.docs as any[]
-    if (stopResult.docs.length) stops = stopResult.docs as any[]
-  } catch {
-    // Gunakan fallback rute dan halte jika Payload tidak tersedia.
+  const routeCodeMap = new Map<string, string>()
+  for (const r of routeRows ?? []) {
+    routeCodeMap.set(r.id, r.route_code)
   }
+
+  const routes =
+    !routeError && routeRows?.length
+      ? routeRows.map((row) => ({
+          id: row.id,
+          code: row.route_code,
+          status: 'Referensi sekunder',
+          service: 'Bus Listrik Medan / Trans Metro Deli',
+          title: row.route_name,
+          start: row.origin,
+          end: row.destination,
+          minutes: row.estimated_duration ?? 60,
+          note: row.description || 'Koridor layanan transportasi umum Kota Medan.',
+          source: 'Katalog Rute MoveMedan',
+          checkedAt: row.created_at || new Date().toISOString(),
+          sourceURL: 'https://apeksi.medan.go.id/bus-listrik',
+        }))
+      : FALLBACK_ROUTES
+
+  const stops =
+    !stopError && stopRows?.length
+      ? stopRows.map((row) => {
+          const rCode = row.route_id ? routeCodeMap.get(row.route_id) : null
+          return {
+            id: row.id,
+            code: rCode ? `${rCode} - HALTE #${row.stop_order ?? 1}` : 'TITIK REFERENSI',
+            title: row.stop_name,
+            status: 'Referensi sekunder',
+            note: row.address || 'Titik naik/turun penumpang transportasi umum Kota Medan.',
+            sourceURL: 'https://apeksi.medan.go.id/bus-listrik',
+          }
+        })
+      : FALLBACK_STOPS
 
   return {
     modules,

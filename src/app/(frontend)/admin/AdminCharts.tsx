@@ -1,5 +1,3 @@
-'use client'
-
 type DailyData = { date: string; label: string; total: number }
 type StatusData = { label: string; value: number; color: string }
 

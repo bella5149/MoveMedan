@@ -14,23 +14,29 @@ export default async function HaltePage() {
 
   if (!user) redirect('/')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const [profileRes, routesRes, stopsRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('routes')
+      .select('id, route_code, route_name')
+      .order('route_code'),
+    supabase
+      .from('bus_stops')
+      .select('id, route_id, stop_name, address, stop_order')
+      .order('stop_order'),
+  ])
 
+  const profile = profileRes.data
   if (profile?.role !== 'admin') redirect('/')
 
-  const { data: routes, error: routeError } = await supabase
-    .from('routes')
-    .select('id, route_code, route_name')
-    .order('route_code')
-
-  const { data: stops, error: stopError } = await supabase
-    .from('bus_stops')
-    .select('id, route_id, stop_name, address, stop_order')
-    .order('stop_order')
+  const routes = routesRes.data
+  const routeError = routesRes.error
+  const stops = stopsRes.data
+  const stopError = stopsRes.error
 
   const errorMessage = routeError?.message || stopError?.message
 
