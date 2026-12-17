@@ -1,7 +1,7 @@
 
 import path from 'path'
 import { buildConfig } from 'payload'
-import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { mcpPlugin } from '@payloadcms/plugin-mcp'
 import { en as adminLanguage } from '@payloadcms/translations/languages/en'
@@ -35,9 +35,11 @@ export default buildConfig({
     admin: '/cms',
   },
 
-  db: sqliteAdapter({
-    client: {
-      url: process.env.DATABASE_URL || 'file:./movemedan.db',
+  // PostgreSQL Supabase
+  db: postgresAdapter({
+    pool: {
+      connectionString: process.env.DATABASE_URL,
+      max: 1,
     },
   }),
 
