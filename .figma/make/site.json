@@ -1,0 +1,10 @@
+{
+  "description": "Platform for Medan residents to explore Trans Metro Deli routes, learn public transit basics, track carbon savings, and earn rewards for sustainable travel.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

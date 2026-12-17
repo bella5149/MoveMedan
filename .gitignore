@@ -30,5 +30,4 @@ logs/
 *.sqlite
 *.sqlite-*
 
-# Figma local metadata
-/.figma/
+
